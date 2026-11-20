@@ -48,7 +48,7 @@ export function PublicContact({ section, ctx }: { section: SiteSection; ctx: Sit
               src={contact.mapEmbedUrl}
               loading="lazy"
               referrerPolicy="strict-origin-when-cross-origin"
-              sandbox="allow-scripts allow-same-origin allow-popups"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
               allowFullScreen
             />
             <a

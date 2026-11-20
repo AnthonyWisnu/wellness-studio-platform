@@ -25,7 +25,9 @@ export function demoDocument(media: Media, classes: Record<string, string>, pack
     whatsapp: local.whatsapp ?? '',
     email: 'halo@wellness.example.test',
     hours: 'Senin - Jumat 06.30 - 20.00 · Sabtu - Minggu 07.00 - 17.00',
-    mapEmbedUrl: local.mapEmbedUrl ?? 'https://maps.google.com/maps?q=Fakultas%20Teknik%20Universitas%20Udayana%20Jimbaran&output=embed',
+    mapEmbedUrl:
+      local.mapEmbedUrl ??
+      'https://www.google.com/maps/embed?origin=mfe&pb=!1m2!2m1!1sJl.+Pantai+Berawa,+Tibubeneng,+Badung,+Bali',
     socialLinks: [],
   };
   document.footer.tagline = 'Ruang latihan kecil dan terarah untuk kesehatan harian Anda.';

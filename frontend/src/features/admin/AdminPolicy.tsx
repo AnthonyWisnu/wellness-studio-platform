@@ -43,19 +43,19 @@ export function AdminPolicy({ adminTab, policy, setPolicy, busy, savePolicy }: P
           <small style={hintStyle}>Rentang kalender yang dapat dilihat member aktif (misal: 30 hari).</small>
         </label>
         <label>
-          Batas booking (jam)
+          Batas booking (menit)
           <input
             type="number"
             min={0}
-            max={168}
-            step={1}
-            value={policy.bookingCutoffMinutes !== undefined ? policy.bookingCutoffMinutes / 60 : ''}
+            max={10080}
+            step={5}
+            value={policy.bookingCutoffMinutes ?? 30}
             onChange={(event) => {
               const val = event.target.value === '' ? 0 : Number(event.target.value)
-              setPolicy({ ...policy, bookingCutoffMinutes: Math.max(0, Math.round(val * 60)) })
+              setPolicy({ ...policy, bookingCutoffMinutes: Math.max(0, Math.round(val)) })
             }}
           />
-          <small style={hintStyle}>Waktu pemesanan ditutup sebelum sesi kelas dimulai (misal: 2 jam).</small>
+          <small style={hintStyle}>Waktu pemesanan ditutup sebelum sesi kelas dimulai (misal: 30 menit).</small>
         </label>
         <label>
           Batas pembatalan (jam)
@@ -70,7 +70,7 @@ export function AdminPolicy({ adminTab, policy, setPolicy, busy, savePolicy }: P
               setPolicy({ ...policy, cancellationCutoffMinutes: Math.max(0, Math.round(val * 60)) })
             }}
           />
-          <small style={hintStyle}>Batas pembatalan tepat waktu untuk pengembalian hak/saldo (misal: 24 jam).</small>
+          <small style={hintStyle}>Batas pembatalan tepat waktu untuk pengembalian hak/saldo (misal: 1 jam).</small>
         </label>
         <label>
           Jatah kelas per bulan

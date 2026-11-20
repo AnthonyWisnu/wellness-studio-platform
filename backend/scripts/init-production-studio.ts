@@ -9,6 +9,7 @@ export type StudioInitConfig = {
   address: string;
   timezone: string;
   bookingCutoffMinutes: number;
+  cancellationCutoffMinutes: number;
   bookingCodePrefix: string;
 };
 
@@ -39,9 +40,20 @@ export function parseStudioInitConfig(env: NodeJS.ProcessEnv = process.env): Stu
   const timezone = assertValidTimezone(env.STUDIO_TIMEZONE?.trim() || 'Asia/Makassar');
 
   const rawCutoff = env.STUDIO_BOOKING_CUTOFF_MINUTES?.trim();
-  const bookingCutoffMinutes = rawCutoff === undefined || rawCutoff === '' ? 15 : Number(rawCutoff);
+  const bookingCutoffMinutes = rawCutoff === undefined || rawCutoff === '' ? 30 : Number(rawCutoff);
   if (!Number.isInteger(bookingCutoffMinutes) || bookingCutoffMinutes < 0 || bookingCutoffMinutes > 10080) {
     throw new Error('STUDIO_BOOKING_CUTOFF_MINUTES harus bilangan bulat 0 sampai 10080');
+  }
+
+  const rawCancelCutoff = env.STUDIO_CANCELLATION_CUTOFF_MINUTES?.trim();
+  const cancellationCutoffMinutes =
+    rawCancelCutoff === undefined || rawCancelCutoff === '' ? 60 : Number(rawCancelCutoff);
+  if (
+    !Number.isInteger(cancellationCutoffMinutes) ||
+    cancellationCutoffMinutes < 0 ||
+    cancellationCutoffMinutes > 10080
+  ) {
+    throw new Error('STUDIO_CANCELLATION_CUTOFF_MINUTES harus bilangan bulat 0 sampai 10080');
   }
 
   const bookingCodePrefix = normalizeBookingCodePrefix(env.STUDIO_BOOKING_CODE_PREFIX?.trim() || 'WEL');
@@ -53,6 +65,7 @@ export function parseStudioInitConfig(env: NodeJS.ProcessEnv = process.env): Stu
     address,
     timezone,
     bookingCutoffMinutes,
+    cancellationCutoffMinutes,
     bookingCodePrefix,
   };
 }
@@ -75,11 +88,11 @@ export async function initProductionStudio(
     );
 
     const policyRes = await client.query<{ studio_id: number }>(
-      `INSERT INTO studio_policy (studio_id, booking_cutoff_minutes)
-       VALUES (1, $1)
+      `INSERT INTO studio_policy (studio_id, booking_cutoff_minutes, cancellation_cutoff_minutes)
+       VALUES (1, $1, $2)
        ON CONFLICT (studio_id) DO NOTHING
        RETURNING studio_id`,
-      [config.bookingCutoffMinutes],
+      [config.bookingCutoffMinutes, config.cancellationCutoffMinutes],
     );
 
     const existingStudio = await client.query<{

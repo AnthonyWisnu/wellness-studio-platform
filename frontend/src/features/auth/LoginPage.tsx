@@ -75,7 +75,7 @@ export function LoginPage({ authMode, setAuthMode, busy, authenticate, go }: Log
                 <a href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer">
                   Syarat &amp; Ketentuan
                 </a>{' '}
-                (termasuk kebijakan pembatalan 24 jam dan refund ke wallet).
+                (termasuk kebijakan pembatalan 1 jam sebelum kelas dan refund ke wallet).
               </label>
               <label className="live-checkbox">
                 <input

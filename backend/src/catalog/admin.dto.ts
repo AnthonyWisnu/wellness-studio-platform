@@ -25,9 +25,9 @@ export class PolicyDto {
   @IsInt() @Min(1) @Max(90) guestScheduleDays!: number;
   @ApiProperty({ example: 30 })
   @IsInt() @Min(1) @Max(180) memberScheduleDays!: number;
-  @ApiProperty({ example: 120 })
+  @ApiProperty({ example: 30 })
   @IsInt() @Min(0) @Max(10080) bookingCutoffMinutes!: number;
-  @ApiProperty({ example: 1440 })
+  @ApiProperty({ example: 60 })
   @IsInt() @Min(0) @Max(10080) cancellationCutoffMinutes!: number;
   @ApiProperty({ example: 15 })
   @IsInt() @Min(1) @Max(60) seatHoldMinutes!: number;

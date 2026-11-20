@@ -115,7 +115,7 @@ async function reset(client: PoolClient) {
     VALUES (1,'Boutique Wellness Studio','boutique-wellness','WEL','','','','','Asia/Makassar')
     ON CONFLICT (id) DO UPDATE SET name='Boutique Wellness Studio',slug='boutique-wellness',booking_code_prefix='WEL',description='',address='',hero_title='',hero_subtitle='',timezone='Asia/Makassar',updated_at=now()`);
   await client.query(`INSERT INTO studio_policy (studio_id) VALUES (1)
-    ON CONFLICT (studio_id) DO UPDATE SET guest_schedule_days=7,member_schedule_days=30,booking_cutoff_minutes=120,cancellation_cutoff_minutes=1440,seat_hold_minutes=15,monthly_class_quota=8,locker_enabled=true,updated_at=now()`);
+    ON CONFLICT (studio_id) DO UPDATE SET guest_schedule_days=7,member_schedule_days=30,booking_cutoff_minutes=30,cancellation_cutoff_minutes=60,seat_hold_minutes=15,monthly_class_quota=8,locker_enabled=true,updated_at=now()`);
 }
 
 async function main() {

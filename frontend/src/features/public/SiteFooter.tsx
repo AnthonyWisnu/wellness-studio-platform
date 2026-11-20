@@ -1,10 +1,8 @@
 import type { SiteDocument } from '../../shared/api'
 import { siteMediaUrl } from '../../shared/types/site'
-import { isDemoContentMode, STUDIO_PROFILE } from '../../config/studio-profile'
 
 export function SiteFooter({ site, go }: { site: SiteDocument; go: (path: string) => void }) {
   const nameParts = site.profile.name.split(' ')
-  const showDemoNotice = isDemoContentMode()
   return (
     <footer className="site-footer zeira-footer">
       <div className="shell footer-grid">
@@ -58,24 +56,6 @@ export function SiteFooter({ site, go }: { site: SiteDocument; go: (path: string
             </a>
           ))}
         </div>
-      </div>
-      <div className="shell footer-bottom" style={{ display: 'grid', gap: '8px' }}>
-        <span>
-          © {new Date().getFullYear()} {site.profile.name}
-        </span>
-        {showDemoNotice && (
-          <small
-            data-content-mode="demo"
-            style={{
-              fontSize: '12px',
-              lineHeight: 1.5,
-              opacity: 0.82,
-              maxWidth: '780px',
-            }}
-          >
-            {STUDIO_PROFILE.demoFooterNotice}
-          </small>
-        )}
       </div>
     </footer>
   )
