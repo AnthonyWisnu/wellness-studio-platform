@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "sourceMap": false,
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": [
+    "src/**/*.ts",
+    "scripts/migrate.ts",
+    "scripts/init-production-studio.ts",
+    "scripts/provision-owner.ts",
+    "scripts/encrypt-health.ts",
+    "scripts/encrypt-payouts.ts",
+    "scripts/backup.ts",
+    "scripts/import-midtrans-settings.ts",
+    "scripts/generate-secrets.ts"
+  ],
+  "exclude": ["node_modules", "dist", "test"]
+}

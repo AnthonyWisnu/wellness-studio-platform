@@ -1,0 +1,138 @@
+{
+  "_comment": "BERKAS KONFIGURASI TUNGGAL DATA STUDIO. Ganti seluruh nilai bertanda 'CONTOH, GANTI DENGAN DATA STUDIO' dengan data resmi studio sebelum menjalankan build mode production.",
+  "contentStatus": "demo",
+  "legalStatus": "draft",
+  "legalVersion": "2026-11-v1",
+  "legalStatusBanner": "DRAF untuk ditinjau konsultan hukum, belum disahkan",
+  "demoFooterNotice": "Mode pratinjau (demo): identitas badan usaha, contoh tarif, foto ilustrasi, dan draf dokumen hukum di situs ini masih bersifat contoh untuk peninjauan pemilik studio dan belum disahkan untuk operasional publik.",
+  "studio": {
+    "brandName": {
+      "value": "Tirta Rasa Wellness Bali",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "legalEntityName": {
+      "value": "PT Tirta Rasa Wellness Bali",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "nib": {
+      "value": "CONTOH-NIB-ISI-SETELAH-TERBIT",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "npwp": {
+      "value": "CONTOH-NPWP-ISI-SETELAH-TERBIT",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "businessLicenseNumber": {
+      "value": "CONTOH-IZIN-USAHA-OSS-BADUNG",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "pseRegistrationNumber": {
+      "value": "CONTOH-TANDA-DAFTAR-PSE-KOMDIGI",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "businessAddress": {
+      "value": "Jl. Pantai Berawa No. 88 (Contoh), Tibubeneng, Kuta Utara, Badung, Bali 80361",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "jurisdiction": {
+      "value": "Kabupaten Badung, Provinsi Bali, Republik Indonesia",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "domain": {
+      "value": "contoh-tirtarasa.studio.id",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "contactEmail": {
+      "value": "halo@contoh-tirtarasa.studio.id",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "privacyEmail": {
+      "value": "privasi@contoh-tirtarasa.studio.id",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "phone": {
+      "value": "+62 361 000 0000 (Contoh)",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "whatsapp": {
+      "value": "+62 811 0000 0000 (Contoh)",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "operatingHours": {
+      "value": "Senin - Minggu, 06:30 - 20:30 WITA",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "timezone": {
+      "value": "Asia/Makassar",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "pdpPicName": {
+      "value": "Komang Ayu Pratiwi (Contoh PIC UU PDP)",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "pdpPicRole": {
+      "value": "Penanggung Jawab Pelindungan Data Pribadi (PIC UU PDP)",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "pdpPicEmail": {
+      "value": "privasi@contoh-tirtarasa.studio.id",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "pdpPicPhone": {
+      "value": "+62 811 0000 0000 (Contoh)",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "taxStatus": {
+      "value": "Belum PKP / Menunggu Konfirmasi Konsultan Pajak (Contoh)",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    }
+  },
+  "operationsAndSampleRates": {
+    "dropInYogaIdr": {
+      "value": 165000,
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "dropInPilatesIdr": {
+      "value": 245000,
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "membershipMonthlyIdr": {
+      "value": 1450000,
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "minWithdrawalIdr": {
+      "value": 10000,
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "seatHoldMinutes": {
+      "value": 15,
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "bookingCutoffMinutes": {
+      "value": 15,
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "freeCancelHours": {
+      "value": 24,
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "healthRetentionDays": {
+      "value": 90,
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    }
+  },
+  "developer": {
+    "entityName": {
+      "value": "Tim Pengembang Platform Wellness (Contoh)",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "technicalContactEmail": {
+      "value": "teknis@contoh-pengembang.id",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    },
+    "supportHours": {
+      "value": "Senin - Jumat, 09:00 - 18:00 WITA; darurat kritis 24/7 via kanal insiden (Contoh)",
+      "status": "CONTOH, GANTI DENGAN DATA STUDIO"
+    }
+  }
+}

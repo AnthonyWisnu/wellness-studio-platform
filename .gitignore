@@ -1,0 +1,30 @@
+# Dependensi dan hasil build
+**/node_modules/
+**/dist/
+**/coverage/
+**/.nyc_output/
+**/test-results/
+**/test-output/
+**/playwright-report/
+**/playwright/.cache/
+*.trace.zip
+*.har
+
+# Konfigurasi sensitif dan data lokal
+**/.env
+**/.env.local
+**/.env.*.local
+deploy/env/.env.production
+deploy/env/*.key
+**/.qa/
+**/.demo.local.json
+backend/uploads/
+**/cookies.txt
+
+# Log dan berkas editor
+*.log
+*.age
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

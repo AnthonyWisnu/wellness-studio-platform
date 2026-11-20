@@ -1,0 +1,22 @@
+# Database PostgreSQL 16 sementara khusus integration test (Tahap 11).
+# Penggunaan:
+#   docker compose -f backend/compose.test.yaml up -d
+#   TEST_DATABASE_URL=postgresql://wellness_test:wellness_test_pw@127.0.0.1:55439/wellness_test npm --prefix backend run test:integration
+#   docker compose -f backend/compose.test.yaml down -v
+
+services:
+  db_test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: wellness_test
+      POSTGRES_PASSWORD: wellness_test_pw
+      POSTGRES_DB: wellness_test
+    ports:
+      - '127.0.0.1:55439:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U wellness_test -d wellness_test']
+      interval: 3s
+      timeout: 3s
+      retries: 15

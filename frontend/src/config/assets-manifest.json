@@ -1,0 +1,143 @@
+{
+  "_comment": "Manifes aset visual lokal. Ubah status setiap aset menjadi 'final' setelah diganti foto resmi studio sebelum build mode production.",
+  "maxFileSizeBytes": 204800,
+  "removedLegacyAssets": [
+    {
+      "id": "wellness-mark-svg",
+      "formerPath": "/images/wellness-mark.svg",
+      "reason": "Dihapus karena berkas lama berukuran 0 byte dan berpotensi memicu masalah SVG; digantikan oleh wellness-mark.webp + wellness-mark.png."
+    }
+  ],
+  "assets": [
+    {
+      "id": "wellness-studio-hero",
+      "webp": "/images/wellness-studio-hero.webp",
+      "fallback": "/images/wellness-studio-hero.jpg",
+      "alt": "Paviliun utama studio wellness Bali berdinding kapur lengkung dan lantai kayu jati menghadap kebun tropis",
+      "source": "Ilustrasi arsitektur editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/wellness-studio-hero",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "hero-pilates",
+      "webp": "/images/hero-pilates.webp",
+      "fallback": "/images/hero-pilates.jpg",
+      "alt": "Ruang studio Pilates Bali dengan tiga mesin reformer kayu dan cahaya pagi tropis",
+      "source": "Ilustrasi arsitektur editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/hero-pilates",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "pilates-class",
+      "webp": "/images/pilates-class.webp",
+      "fallback": "/images/pilates-class.jpg",
+      "alt": "Detail reformer Pilates kayu, bantal bolster linen, dan blok gabus di studio terang Bali",
+      "source": "Ilustrasi arsitektur editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/pilates-class",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "yoga-class",
+      "webp": "/images/yoga-class.webp",
+      "fallback": "/images/yoga-class.jpg",
+      "alt": "Sudut ruang yoga kayu jati Bali dengan gulungan matras hijau sage, bantal meditasi linen, dan jendela taman tropis",
+      "source": "Ilustrasi arsitektur editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/yoga-class",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "reception-studio",
+      "webp": "/images/reception-studio.webp",
+      "fallback": "/images/reception-studio.jpg",
+      "alt": "Meja resepsionis studio wellness Bali berbahan batu travertine dan bilah kayu jati dengan vas tanaman tropis",
+      "source": "Ilustrasi arsitektur editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/reception-studio",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "recovery-studio",
+      "webp": "/images/recovery-studio.webp",
+      "fallback": "/images/recovery-studio.jpg",
+      "alt": "Ruang pemulihan tenang studio Bali dengan nampan kayu, cangkir teh herbal keramik, handuk linen, dan batu alam",
+      "source": "Ilustrasi arsitektur editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/recovery-studio",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "hero-botanical-backdrop",
+      "webp": "/images/hero-botanical-backdrop.webp",
+      "fallback": "/images/hero-botanical-backdrop.jpg",
+      "alt": "Latar dinding kapur hangat dengan bayangan daun palem dan monstera tropis Bali",
+      "source": "Ilustrasi botani editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/hero-botanical-backdrop",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "stitch-hero",
+      "webp": "/images/stitch-hero.webp",
+      "fallback": "/images/stitch-hero.jpg",
+      "alt": "Pintu lengkung halaman dalam studio wellness Bali dengan kolam refleksi batu alam dan pepohonan kamboja",
+      "source": "Ilustrasi arsitektur editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/stitch-hero",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "stitch-schedule",
+      "webp": "/images/stitch-schedule.webp",
+      "fallback": "/images/stitch-schedule.jpg",
+      "alt": "Ruang kelas gerak minimalis Bali dengan susunan matras rapi, lantai kayu terang, dan tirai linen",
+      "source": "Ilustrasi arsitektur editorial internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/stitch-schedule",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    },
+    {
+      "id": "wellness-mark",
+      "webp": "/images/wellness-mark.webp",
+      "fallback": "/images/wellness-mark.png",
+      "alt": "Emblem botani teratai dan tetesan air studio wellness",
+      "source": "Ilustrasi emblem merek internal (Antigravity Image Generator)",
+      "sourceUrl": "internal://studio-preview/wellness-mark",
+      "author": "Tim Pengembang Platform Wellness (Aset Ilustrasi Internal)",
+      "license": "Aset ilustrasi internal bebas royalti untuk pratinjau demo (tanpa wajah manusia)",
+      "acquiredDate": "2026-11-20",
+      "containsRecognizableFace": false,
+      "status": "sementara"
+    }
+  ]
+}

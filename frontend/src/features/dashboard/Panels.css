@@ -1,0 +1,789 @@
+.live-profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: start;
+}
+.live-profile-grid .panel {
+  align-content: start;
+}
+.live-profile-grid .eyebrow,
+.live-coach-session .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.live-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.live-profile-grid small {
+  color: var(--muted);
+}
+.live-profile-left {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.avatar-upload-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+}
+.avatar-preview-wrapper {
+  flex-shrink: 0;
+}
+.avatar-preview-img {
+  width: 80px;
+  height: 80px;
+  border-radius: 0;
+  object-fit: cover;
+  border: 2px solid var(--color-primary);
+}
+.avatar-placeholder {
+  width: 80px;
+  height: 80px;
+  border-radius: 0;
+  background: var(--color-tint);
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  font-weight: 800;
+  border: 1.5px dashed var(--color-primary);
+}
+.avatar-upload-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.avatar-upload-hint {
+  font-size: 0.82rem;
+  color: var(--color-muted);
+  margin: 0;
+  line-height: 1.4;
+}
+.avatar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* Coach Master-Detail Attendance Layout */
+.live-coach-layout {
+  display: grid;
+  grid-template-columns: 390px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.live-coach-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.live-coach-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.live-coach-tabs {
+  display: flex;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  padding: 3px;
+  border-radius: 0;
+  gap: 2px;
+}
+
+.live-coach-tab-btn {
+  flex: 1;
+  padding: 9px 14px;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 0;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.live-coach-tab-btn:hover {
+  color: var(--color-ink);
+  background: #ffffff;
+}
+
+.live-coach-tab-btn.active {
+  background: var(--color-primary);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.live-coach-search-date-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.live-coach-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  border-radius: 0;
+  padding: 0 12px;
+  min-height: 42px;
+}
+
+.live-coach-search-box input {
+  border: none;
+  padding: 9px 0;
+  font-size: 13px;
+  width: 100%;
+  outline: none;
+  background: transparent;
+}
+
+.live-date-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: 0 12px;
+  min-height: 42px;
+}
+
+.live-date-input-wrap input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 9px 0;
+  font-size: 13px;
+  outline: none;
+  color: var(--ink);
+}
+
+.live-clear-date-btn {
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  border-radius: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.live-clear-date-btn:hover {
+  background: var(--color-danger);
+  color: #ffffff;
+  border-color: var(--color-danger);
+}
+
+.live-coach-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  max-height: calc(100vh - 240px);
+  min-height: 200px;
+  overflow-y: auto;
+}
+
+.live-coach-sessions::-webkit-scrollbar {
+  width: 4px;
+}
+.live-coach-sessions::-webkit-scrollbar-track {
+  background: transparent;
+}
+.live-coach-sessions::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.36);
+  border-radius: 0;
+}
+
+.live-coach-session {
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: #ffffff;
+  border-radius: 0;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  cursor: pointer;
+  width: 100%;
+  transition: background 0.14s ease;
+  position: relative;
+}
+
+.live-coach-session:last-child {
+  border-bottom: 0;
+}
+
+.live-coach-session:hover {
+  background: var(--color-canvas);
+}
+
+.live-coach-session.selected {
+  border-left: 4px solid var(--color-primary);
+  background: var(--color-tint);
+}
+
+.live-coach-session-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.live-coach-badge-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  padding: 3px 8px;
+  border-radius: 0;
+}
+
+.live-coach-badge-date.today {
+  color: var(--badge-blue-ink);
+  background: var(--badge-blue-bg);
+  border-color: var(--badge-blue-bg);
+  padding: 3px 9px;
+  border-radius: 0;
+  font-weight: 800;
+}
+
+.live-coach-status-pill {
+  font-size: var(--text-xs);
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.live-coach-status-pill.upcoming {
+  background: var(--badge-blue-bg);
+  color: var(--badge-blue-ink);
+}
+
+.live-coach-status-pill.ongoing {
+  background: var(--badge-pine-bg);
+  color: var(--badge-pine-ink);
+  font-weight: 800;
+}
+
+.live-coach-status-pill.ended {
+  background: var(--badge-neutral-bg);
+  color: var(--badge-neutral-ink);
+}
+
+.live-coach-status-pill.cancelled {
+  background: var(--badge-crimson-bg);
+  color: var(--badge-crimson-ink);
+}
+
+.live-coach-session-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.live-coach-session-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--color-ink);
+  line-height: 1.3;
+}
+
+.live-coach-session-arrow {
+  color: var(--color-muted);
+  flex-shrink: 0;
+  transition: transform 0.14s ease;
+}
+
+.live-coach-session.selected .live-coach-session-arrow {
+  color: var(--color-primary);
+  transform: translateX(3px);
+}
+
+.live-coach-session-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-muted);
+  border-top: 1px dashed var(--color-border);
+  padding-top: 6px;
+  margin-top: 2px;
+}
+
+.live-coach-session-time,
+.live-coach-session-capacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Detail & Attendance Column */
+.live-coach-participants {
+  position: sticky;
+  top: 20px;
+  border-radius: 0;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  padding: 24px;
+}
+
+.live-coach-participants > h2 {
+  font-size: 24px;
+  font-weight: 800;
+  margin: 6px 0 4px;
+  color: var(--color-ink);
+}
+
+.live-coach-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-muted);
+  margin-bottom: 14px;
+}
+
+.live-coach-detail-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.live-coach-detail-stats {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--color-ink);
+  width: fit-content;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.live-stat-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 18px;
+  background: var(--badge-ink-bg);
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0;
+  min-width: 108px;
+}
+
+.live-stat-chip:last-child {
+  border-right: 0;
+}
+
+.live-stat-chip .chip-label {
+  font-size: var(--text-xs);
+  color: rgba(248, 250, 252, 0.8);
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.live-stat-chip .chip-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+.live-stat-chip.chip-success {
+  background: var(--badge-pine-bg);
+}
+
+.live-stat-chip.chip-warning {
+  background: var(--badge-bronze-bg);
+}
+
+.live-stat-chip.chip-muted {
+  background: var(--badge-neutral-bg);
+}
+
+.live-coach-quick-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--color-canvas);
+  padding: 10px 14px;
+  border-radius: 0;
+  margin-bottom: 16px;
+  border: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+
+.live-coach-period-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.live-health-summary-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid var(--color-danger);
+  border-radius: 0;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  color: #991b1b;
+}
+
+.live-health-summary-banner strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.live-health-summary-banner p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #b91c1c;
+  line-height: 1.4;
+}
+
+.live-coach-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 45px 15px;
+  color: var(--color-muted);
+}
+.live-coach-empty h3 {
+  color: var(--color-ink);
+  margin: 12px 0 6px;
+}
+.live-coach-person {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-border);
+}
+.live-coach-person-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+}
+.live-coach-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 0;
+  background: var(--badge-ink-bg);
+  color: var(--badge-ink-ink);
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.live-coach-person-details {
+  flex: 1;
+}
+.live-coach-person-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.live-coach-person strong,
+.live-coach-person small {
+  display: block;
+}
+.live-coach-person small {
+  margin-top: 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.live-health-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff5f5;
+  border: 1px solid #fecaca;
+  border-left: 3px solid var(--color-danger);
+  border-radius: 0;
+  margin-top: 8px;
+  padding: 9px 12px;
+}
+.live-health-note-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-danger);
+}
+.live-health-note-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-danger);
+}
+.live-health-note-source {
+  font-size: var(--text-xs);
+  font-weight: 800;
+  color: var(--badge-crimson-ink);
+  background: var(--badge-crimson-bg);
+  border-radius: 0;
+  padding: 2px 8px;
+  margin-left: 2px;
+}
+.live-health-note-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: #7f1d1d;
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.live-attendance-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  min-width: 140px;
+}
+.live-attendance-actions span {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  text-align: right;
+  font-weight: 700;
+}
+.live-attendance-status.present {
+  color: var(--color-success);
+}
+.live-attendance-status.absent {
+  color: var(--color-danger);
+}
+.live-attendance-status.pending {
+  color: var(--color-warning);
+}
+.live-attendance-actions .button {
+  font-size: var(--text-xs);
+  min-height: 36px;
+}
+.live-coach-participants .live-note {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.live-coach-mobile-header {
+  display: none;
+}
+@media (max-width: 1024px) {
+  .live-coach-layout {
+    grid-template-columns: 330px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 860px) {
+  .live-coach-layout {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .live-coach-sessions {
+    max-height: 380px;
+  }
+  .live-coach-person {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .live-attendance-actions {
+    width: 100%;
+    align-items: flex-start;
+  }
+  .live-attendance-actions span {
+    text-align: left;
+  }
+  .live-coach-mobile-header {
+    display: flex;
+    margin-bottom: 12px;
+  }
+}
+.live-admin-attendance {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+  width: 100%;
+}
+.live-admin-attendance > .panel h2,
+.live-admin-attendance > .panel h3 {
+  margin: 0 0 10px;
+}
+.live-admin-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--color-border);
+  padding: 15px 0;
+}
+.live-admin-person strong,
+.live-admin-person small {
+  display: block;
+}
+.live-admin-person small,
+.live-admin-audit small {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  margin-top: 4px;
+}
+.live-admin-attendance-choices {
+  display: flex;
+  gap: 20px;
+}
+.live-admin-attendance-choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-admin-attendance-choices input {
+  width: auto;
+  min-height: auto;
+}
+.live-admin-audit {
+  border-top: 1px solid var(--color-border);
+  padding: 12px 0;
+}
+.live-admin-audit strong,
+.live-admin-audit small {
+  display: block;
+}
+.live-admin-audit p {
+  font-size: 12px;
+  color: var(--color-muted);
+  margin: 5px 0;
+}
+.live-coach-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 12px;
+  margin: 0;
+}
+.live-coach-filter input {
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: 8px 10px;
+  color: var(--color-ink);
+  background: #ffffff;
+  font-size: 12.5px;
+  width: 100%;
+}
+
+/* Coach Cards */
+.live-coach-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.live-coach-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-primary);
+  border-radius: 0;
+  padding: 20px;
+  transition: border-color 0.14s ease;
+}
+.live-coach-card:hover {
+  border-color: var(--color-primary);
+}
+.live-coach-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.live-coach-card-body {
+  flex: 1;
+}
+.live-coach-card-body h3 {
+  font-size: 1.18rem;
+  font-weight: 800;
+  margin: 0 0 8px;
+  color: var(--color-ink);
+}
+.live-coach-card-tag {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 12px;
+  display: block;
+}
+.live-coach-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--color-muted);
+  margin-bottom: 16px;
+}
+.live-coach-card-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.live-coach-card-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
+}
+.live-coach-back-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}

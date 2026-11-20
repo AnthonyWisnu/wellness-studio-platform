@@ -1,0 +1,209 @@
+.wellness-ticket-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 9999;
+  padding: 2.5rem 1rem;
+  overflow-y: auto;
+}
+
+.wellness-ticket-card {
+  background: #ffffff;
+  color: var(--color-ink);
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  border-radius: 0;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+  overflow: hidden;
+  position: relative;
+  border: 1px solid var(--color-border);
+}
+
+.wellness-ticket-header {
+  background: #0f172a;
+  border-bottom: 4px solid var(--color-primary);
+  color: #ffffff;
+  padding: 1.5rem 1.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.wellness-ticket-brand h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.wellness-ticket-brand span {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #93c5fd;
+  margin-top: 2px;
+}
+
+.wellness-ticket-badge {
+  background: var(--badge-pine-bg);
+  color: var(--badge-pine-ink);
+  padding: 4px 10px;
+  border-radius: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wellness-ticket-punchline {
+  position: relative;
+  height: 22px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+}
+
+.wellness-ticket-punchline::before,
+.wellness-ticket-punchline::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  background: #0f172a;
+  border-radius: 0;
+  transform: translateY(-50%);
+}
+
+.wellness-ticket-punchline::before {
+  left: -8px;
+}
+
+.wellness-ticket-punchline::after {
+  right: -8px;
+}
+
+.wellness-ticket-divider {
+  width: 100%;
+  border-top: 1px dashed var(--color-border);
+  margin: 0 16px;
+}
+
+.wellness-ticket-body {
+  padding: 0 1.75rem 1.25rem;
+}
+
+.wellness-ticket-class-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0 0 0.75rem;
+  color: var(--color-ink);
+}
+
+.wellness-ticket-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.wellness-ticket-field span {
+  display: block;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+
+.wellness-ticket-field strong {
+  font-size: 0.88rem;
+  color: var(--color-ink);
+  word-break: break-word;
+}
+
+.wellness-ticket-qr-section {
+  background: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: 1.25rem 1rem;
+  text-align: center;
+  margin-top: 0.5rem;
+}
+
+.wellness-ticket-qr-img {
+  width: 180px;
+  height: 180px;
+  margin: 0 auto 0.75rem;
+  display: block;
+  border-radius: 0;
+  border: 1px solid var(--color-border);
+}
+
+.wellness-ticket-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--badge-ink-ink);
+  background: var(--badge-ink-bg);
+  padding: 5px 12px;
+  border-radius: 0;
+  display: inline-block;
+  margin-bottom: 0.5rem;
+}
+
+.wellness-ticket-instruction {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.wellness-ticket-actions {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem 1.75rem 1.5rem;
+  background: var(--color-surface-subtle);
+  border-top: 1px solid var(--color-border);
+}
+
+.wellness-ticket-actions button {
+  flex: 1;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .wellness-ticket-overlay,
+  .wellness-ticket-overlay * {
+    visibility: visible;
+  }
+  .wellness-ticket-overlay {
+    position: absolute;
+    inset: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .wellness-ticket-card {
+    box-shadow: none;
+    border: 1px solid #ccc;
+    margin: 20px auto;
+  }
+  .wellness-ticket-actions {
+    display: none !important;
+  }
+}

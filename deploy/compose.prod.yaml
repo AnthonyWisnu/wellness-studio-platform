@@ -1,0 +1,120 @@
+# Stack Produksi Terisolasi untuk Satu VPS Ubuntu 24.04 (Docker Compose + Host Nginx + Certbot)
+# Penggunaan:
+#   docker compose -f deploy/compose.prod.yaml --env-file deploy/env/.env.production up -d --build
+#
+# Catatan isolasi:
+# - PostgreSQL TIDAK mengekspos port ke host dan hanya berada di jaringan internal (tanpa akses internet).
+# - Backend dan Frontend hanya terikat pada 127.0.0.1 sehingga hanya dapat diakses melalui host Nginx HTTPS.
+# - Seluruh container aplikasi berjalan sebagai user non-root, read-only rootfs, cap_drop ALL, no-new-privileges.
+
+name: wellness-studio
+
+services:
+  db:
+    image: postgres:16.8-alpine
+    restart: unless-stopped
+    mem_limit: 1536m
+    memswap_limit: 2g
+    cpus: "1.0"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wellness}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-wellness_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD wajib diisi}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    networks:
+      - wellness_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-wellness_migrator} -d ${POSTGRES_DB:-wellness}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  backend:
+    image: wellness-studio-backend:latest
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 1024m
+    memswap_limit: 1536m
+    cpus: "1.0"
+    pids_limit: 256
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ./env/.env.production
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      MEDIA_STORAGE_DIR: /var/lib/wellness/uploads
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - media_uploads:/var/lib/wellness/uploads
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - wellness_internal
+      - wellness_egress
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  frontend:
+    image: wellness-studio-frontend:latest
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_CONTENT_MODE: ${APP_CONTENT_MODE:-production}
+    restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 512m
+    cpus: "0.5"
+    pids_limit: 128
+    ports:
+      - "127.0.0.1:8080:8080"
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+      - /var/cache/nginx:size=32m,noexec,nosuid
+      - /var/run:size=4m,noexec,nosuid
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - wellness_egress
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  wellness_internal:
+    internal: true
+  wellness_egress:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  media_uploads:
