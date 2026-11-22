@@ -36,6 +36,18 @@ export function isEncryptedPayoutAccount(value: string): boolean {
   return value.startsWith(ENVELOPE_PREFIX);
 }
 
+/** Memeriksa apakah kunci enkripsi pencairan dana aktif terpasang valid dan terpisah dari kunci lain. */
+export function isPayoutEncryptionConfigured(): boolean {
+  const id = process.env.PAYOUT_DATA_KEY_ID?.trim() ?? '';
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) return false;
+  try {
+    keyFor(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function extractLast4(accountNumber: string): string {
   const compact = accountNumber.replace(/\s+/g, '');
   return compact.slice(-4);

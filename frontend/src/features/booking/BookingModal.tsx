@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useRef } from 'react'
 import { ArrowRight, X } from 'lucide-react'
 import type { BookingOptions, Session } from '../../shared/api'
 import { formatDate, localTime, money } from '../../shared/format'
+import { useAccessibleModal } from '../../shared/useAccessibleModal'
 
 type Props = {
   selected: Session
@@ -27,24 +28,26 @@ export function BookingModal({
   createBooking,
   timezone,
 }: Props) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelected(null)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [setSelected])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useAccessibleModal({ open: true, onClose: () => setSelected(null), containerRef: dialogRef })
 
   return (
     <div className="modal-backdrop" onClick={() => setSelected(null)}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="booking-modal live-booking-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-modal-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <button className="modal-close" onClick={() => setSelected(null)} aria-label="Tutup">
+        <button
+          type="button"
+          className="modal-close"
+          onClick={() => setSelected(null)}
+          aria-label="Tutup dialog"
+        >
           <X size={20} />
         </button>
         <span className="eyebrow">RESERVASI KELAS</span>

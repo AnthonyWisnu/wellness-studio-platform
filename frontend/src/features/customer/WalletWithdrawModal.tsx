@@ -3,17 +3,20 @@ import { ArrowUpRight, Building2, Smartphone, X } from 'lucide-react'
 import { api } from '../../shared/api'
 import { errorMessage } from '../../shared/errors'
 import { money } from '../../shared/format'
+import { useAccessibleModal } from '../../shared/useAccessibleModal'
+import '../../shared/components/ModalOverlay.css'
 import { WITHDRAWAL_BANKS, WITHDRAWAL_EWALLETS } from './withdrawal-providers'
 
 type Props = {
   open: boolean
   balance: number
+  payoutAvailable?: boolean
   onClose: () => void
   onSuccess: () => void
   show: (text: string) => void
 }
 
-export function WalletWithdrawModal({ open, balance, onClose, onSuccess, show }: Props) {
+export function WalletWithdrawModal({ open, balance, payoutAvailable = true, onClose, onSuccess, show }: Props) {
   const [destinationType, setDestinationType] = useState<'bank' | 'ewallet'>('bank')
   const [providerCode, setProviderCode] = useState('BCA')
   const [accountNumber, setAccountNumber] = useState('')
@@ -21,6 +24,19 @@ export function WalletWithdrawModal({ open, balance, onClose, onSuccess, show }:
   const [amountIdr, setAmountIdr] = useState<number>(Math.min(balance, 50000))
   const [busy, setBusy] = useState(false)
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID())
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useAccessibleModal({ open, onClose, containerRef: dialogRef })
+
+  useEffect(() => {
+    if (open) {
+      idempotencyKeyRef.current = crypto.randomUUID()
+      setAmountIdr((current) => {
+        const cap = Math.min(balance, 100000000)
+        if (!current || current > cap) return Math.min(cap, 50000)
+        return current
+      })
+    }
+  }, [open, balance])
 
   useEffect(() => {
     if (open) idempotencyKeyRef.current = crypto.randomUUID()
@@ -30,7 +46,9 @@ export function WalletWithdrawModal({ open, balance, onClose, onSuccess, show }:
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (amountIdr < 10000) return show('Nominal penarikan minimal Rp 10.000.')
+    if (!payoutAvailable) return show('Layanan data pencairan sementara belum tersedia. Hubungi pengelola studio.')
+    if (!Number.isInteger(amountIdr) || amountIdr < 10000) return show('Nominal penarikan minimal Rp 10.000 berupa angka bulat.')
+    if (amountIdr > 100000000) return show('Nominal penarikan maksimal Rp 100.000.000 per pengajuan.')
     if (amountIdr > balance) return show('Nominal melebihi saldo dompet Anda.')
     setBusy(true)
     try {
@@ -59,20 +77,61 @@ export function WalletWithdrawModal({ open, balance, onClose, onSuccess, show }:
   const providers = destinationType === 'bank' ? WITHDRAWAL_BANKS : WITHDRAWAL_EWALLETS
 
   return (
-    <div className="wellness-ticket-overlay" role="dialog" aria-modal="true" onClick={onClose}>
-      <div className="panel wellness-ticket-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '480px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+    <div className="wellness-ticket-overlay" onClick={onClose}>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="withdraw-modal-title"
+        className="panel wellness-ticket-card"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: 'min(480px, 100%)', boxSizing: 'border-box' }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px' }}>
           <div>
             <span className="eyebrow">PENARIKAN DANA</span>
-            <h3 style={{ margin: 0 }}>Tarik Saldo ke Rekening / E-Wallet</h3>
+            <h3 id="withdraw-modal-title" style={{ margin: 0 }}>Tarik Saldo ke Rekening / E-Wallet</h3>
           </div>
-          <button type="button" className="button button-text" onClick={onClose} style={{ padding: '6px' }}>
+          <button
+            type="button"
+            className="button button-text"
+            aria-label="Tutup dialog"
+            onClick={onClose}
+            style={{
+              width: '44px',
+              height: '44px',
+              minWidth: '44px',
+              minHeight: '44px',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="live-form">
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+          {!payoutAvailable && (
+            <div
+              role="alert"
+              style={{
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                color: '#991b1b',
+                padding: '10px 12px',
+                marginBottom: '12px',
+                fontSize: '12px',
+                lineHeight: 1.5,
+              }}
+            >
+              Layanan data pencairan sementara belum tersedia karena kunci enkripsi pencairan di server belum siap. Hubungi pengelola studio.
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
             <button
               type="button"
               className={`button ${destinationType === 'bank' ? 'button-primary' : 'button-outline'}`}
@@ -130,11 +189,14 @@ export function WalletWithdrawModal({ open, balance, onClose, onSuccess, show }:
               type="number"
               required
               min={10000}
-              max={balance}
-              step={5000}
+              max={Math.min(balance, 100000000)}
+              step={1}
               value={amountIdr || ''}
               onChange={(e) => setAmountIdr(Number(e.target.value))}
             />
+            <small style={{ color: 'var(--color-muted)', fontSize: '11px', marginTop: '4px', display: 'block' }}>
+              Masukkan angka bulat mulai Rp 10.000 hingga batas saldo tersedia (maksimal Rp 100.000.000).
+            </small>
           </label>
 
           <div
@@ -155,11 +217,16 @@ export function WalletWithdrawModal({ open, balance, onClose, onSuccess, show }:
             </ul>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-            <button type="button" className="button button-outline" onClick={onClose} disabled={busy} style={{ flex: 1 }}>
+          <div className="modal-action-row" style={{ display: 'flex', gap: '8px', marginTop: '16px', flexWrap: 'wrap' }}>
+            <button type="button" className="button button-outline" onClick={onClose} disabled={busy} style={{ flex: '1 1 160px', whiteSpace: 'normal' }}>
               Batal
             </button>
-            <button type="submit" className="button button-primary" disabled={busy || balance < 10000} style={{ flex: 1 }}>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={busy || balance < 10000 || !payoutAvailable}
+              style={{ flex: '1 1 160px', whiteSpace: 'normal' }}
+            >
               <ArrowUpRight size={15} /> Ajukan Penarikan
             </button>
           </div>

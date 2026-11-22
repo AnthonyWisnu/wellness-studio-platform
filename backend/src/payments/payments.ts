@@ -3,7 +3,7 @@ import { PoolClient } from 'pg';
 import { Db } from '../shared/db';
 import { appLogger } from '../shared/logging/app-logger';
 import { MailService } from '../mail/mail.service';
-import { MidtransClient, MidtransStatus, parseMidtransNotification } from './midtrans';
+import { MidtransClient, MidtransStatus, parseMidtransNotification, resolveMidtransEnvironment } from './midtrans';
 import { PaymentSettings } from './payment-settings';
 import { amountIdr, BookingPaymentRow } from './payment-guards';
 import { prepareSnapIntent } from './snap-intent';
@@ -128,7 +128,11 @@ export class PaymentsService {
     }
 
     const credentials = await this.settings.credentials();
-    const midtrans = new MidtransClient(credentials.serverKey);
+    const midtrans = new MidtransClient(
+      credentials.serverKey,
+      resolveMidtransEnvironment(),
+      credentials.signatureKey,
+    );
     if (!midtrans.verifyNotificationSignature(parsed)) {
       await this.webhookLog.record({
         orderId: parsed.order_id,

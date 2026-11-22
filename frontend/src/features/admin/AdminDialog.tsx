@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { trapFocusInContainer } from '../../shared/useAccessibleModal'
 
 export function AdminDialog({
   open,
@@ -17,21 +18,38 @@ export function AdminDialog({
   wide?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
   const titleId = `admin-dialog-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
   useEffect(() => {
     const element = dialog.current
     if (!element) return
-    if (open && !element.open) element.showModal()
-    if (!open && element.open) element.close()
+    if (open && !element.open) {
+      previousFocus.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
+      element.showModal()
+    }
+    if (!open && element.open) {
+      element.close()
+    }
   }, [open])
+
+  function handleClose() {
+    onClose()
+    const target = previousFocus.current
+    previousFocus.current = null
+    if (target && target.isConnected && target !== document.body) {
+      window.setTimeout(() => target.focus(), 0)
+    }
+  }
 
   return (
     <dialog
       ref={dialog}
       className={`admin-dialog${wide ? ' admin-dialog-wide' : ''}`}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={handleClose}
+      onKeyDown={(event) => trapFocusInContainer(event.currentTarget, event.nativeEvent)}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Copy, MapPin, Printer, X } from 'lucide-react'
 import QRCode from 'qrcode'
 import { formatDate } from '../../../shared/format'
+import { useAccessibleModal } from '../../../shared/useAccessibleModal'
+import '../../../shared/components/ModalOverlay.css'
 import type { CommunityEvent } from './event-types'
 
 type Props = {
@@ -12,6 +14,8 @@ type Props = {
 
 export function EventFlyerModal({ event, onClose, show }: Props) {
   const [qrUrl, setQrUrl] = useState<string>('')
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useAccessibleModal({ open: Boolean(event), onClose, containerRef: dialogRef })
 
   const shareUrl = event
     ? `${window.location.origin}/events/${event.slug}`
@@ -39,22 +43,53 @@ export function EventFlyerModal({ event, onClose, show }: Props) {
   }
 
   return (
-    <div className="wellness-ticket-overlay" role="dialog" aria-modal="true" onClick={onClose}>
+    <div className="wellness-ticket-overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="event-flyer-title"
         className="panel wellness-ticket-card"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '520px', padding: '24px', background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: 0 }}
+        style={{
+          maxWidth: 'min(520px, 100%)',
+          width: '100%',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflowY: 'auto',
+          padding: '20px',
+          background: '#ffffff',
+          border: '1px solid var(--color-border)',
+          borderRadius: 0,
+          boxSizing: 'border-box',
+        }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px' }}>
+          <div style={{ minWidth: 0 }}>
             <span className="eyebrow" style={{ color: 'var(--color-primary)', fontWeight: 800 }}>
               BROSUR PROMOSI MEDIA SOSIAL
             </span>
-            <h3 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--color-ink)' }}>
+            <h3 id="event-flyer-title" style={{ margin: 0, fontSize: '1.2rem', color: 'var(--color-ink)' }}>
               {event.title}
             </h3>
           </div>
-          <button type="button" className="button button-text" onClick={onClose} style={{ padding: '6px' }}>
+          <button
+            type="button"
+            className="button button-text"
+            aria-label="Tutup dialog"
+            onClick={onClose}
+            style={{
+              width: '44px',
+              height: '44px',
+              minWidth: '44px',
+              minHeight: '44px',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
             <X size={18} />
           </button>
         </div>
@@ -64,7 +99,7 @@ export function EventFlyerModal({ event, onClose, show }: Props) {
           style={{
             background: '#ffffff',
             borderRadius: 0,
-            padding: '20px',
+            padding: '16px',
             border: '1px solid var(--color-border)',
             textAlign: 'center',
             boxShadow: 'none',
@@ -84,8 +119,11 @@ export function EventFlyerModal({ event, onClose, show }: Props) {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
               gap: '6px',
-              padding: '6px 14px',
+              padding: '6px 12px',
+              maxWidth: '100%',
               background: 'var(--badge-ink-bg)',
               borderRadius: 0,
               fontSize: '0.84rem',
@@ -135,11 +173,11 @@ export function EventFlyerModal({ event, onClose, show }: Props) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-          <button type="button" className="button button-outline" onClick={copyLink} style={{ flex: 1 }}>
+        <div style={{ display: 'flex', gap: '8px', marginTop: '16px', flexWrap: 'wrap' }}>
+          <button type="button" className="button button-outline" onClick={copyLink} style={{ flex: '1 1 170px', whiteSpace: 'normal' }}>
             <Copy size={15} /> Salin Link Pendaftaran
           </button>
-          <button type="button" className="button button-teal" onClick={handlePrint} style={{ flex: 1 }}>
+          <button type="button" className="button button-teal" onClick={handlePrint} style={{ flex: '1 1 170px', whiteSpace: 'normal' }}>
             <Printer size={15} /> Cetak / Simpan PDF
           </button>
         </div>

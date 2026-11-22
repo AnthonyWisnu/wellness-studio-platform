@@ -13,6 +13,14 @@ export type StaffDraft = {
   fullName: string
   email: string
   role: 'coach' | 'admin' | 'superadmin'
+  permissions: string[]
+}
+
+const INITIAL_STAFF_DRAFT: StaffDraft = {
+  fullName: '',
+  email: '',
+  role: 'coach',
+  permissions: [],
 }
 
 export function useAdminAccounts(show: (message: string) => void) {
@@ -20,9 +28,10 @@ export function useAdminAccounts(show: (message: string) => void) {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
+  const [permission, setPermission] = useState('')
   const [page, setPage] = useState(1)
   const [rows, setRows] = useState<AdminAccount[]>([])
-  const [staff, setStaff] = useState<StaffDraft>({ fullName: '', email: '', role: 'coach' })
+  const [staff, setStaff] = useState<StaffDraft>(INITIAL_STAFF_DRAFT)
   const [resetTarget, setResetTarget] = useState<AdminAccount | null>(null)
   const [verificationNote, setVerificationNote] = useState('')
   const [credential, setCredential] = useState<{ email: string; password: string } | null>(null)
@@ -34,10 +43,10 @@ export function useAdminAccounts(show: (message: string) => void) {
     async () =>
       setRows(
         await api<AdminAccount[]>(
-          `/admin/accounts?limit=20&page=${page}&q=${encodeURIComponent(query)}${role ? `&role=${role}` : ''}`,
+          `/admin/accounts?limit=20&page=${page}&q=${encodeURIComponent(query)}${role ? `&role=${role}` : ''}${permission ? `&permission=${encodeURIComponent(permission)}` : ''}`,
         ),
       ),
-    [page, query, role],
+    [page, query, role, permission],
   )
 
   useEffect(() => {
@@ -52,11 +61,17 @@ export function useAdminAccounts(show: (message: string) => void) {
     try {
       await api('/admin/staff', {
         method: 'POST',
-        body: { ...staff, fullName: staff.fullName.trim(), email: staff.email.trim(), password },
+        body: {
+          fullName: staff.fullName.trim(),
+          email: staff.email.trim(),
+          role: staff.role,
+          permissions: staff.role === 'admin' ? staff.permissions : undefined,
+          password,
+        },
       })
       setCredential({ email: staff.email.trim(), password })
       setStaffOpen(false)
-      setStaff({ fullName: '', email: '', role: 'coach' })
+      setStaff(INITIAL_STAFF_DRAFT)
       setPage(1)
       await load()
       show('Akun staf dibuat. Sampaikan kata sandi sementara secara langsung.')
@@ -135,6 +150,8 @@ export function useAdminAccounts(show: (message: string) => void) {
     setSearch,
     role,
     setRole,
+    permission,
+    setPermission,
     page,
     setPage,
     rows,

@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useRef } from 'react'
 import { ArrowRight, RefreshCw, X } from 'lucide-react'
+import { useAccessibleModal } from '../../shared/useAccessibleModal'
 import type { ActivePayment } from './usePaymentWatcher'
 
 type Props = {
@@ -15,34 +16,30 @@ export function PaymentModal({
   onManualRefresh,
   refreshing = false,
 }: Props) {
-  useEffect(() => {
-    if (!payment) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [payment, onClose])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useAccessibleModal({ open: Boolean(payment), onClose, containerRef: dialogRef })
 
   if (!payment) return null
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="booking-modal live-payment-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-modal-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <button className="modal-close" onClick={onClose} aria-label="Tutup">
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Tutup dialog">
           <X size={20} />
         </button>
         <span className="eyebrow">PEMBAYARAN MIDTRANS</span>
         <h2 id="payment-modal-title">Lanjutkan pembayaran</h2>
         <p>
-          Buka halaman pembayaran Midtrans untuk menyelesaikan transaksi. Sistem akan otomatis
-          memeriksa dan memperbarui status pesanan setelah pembayaran terkonfirmasi.
+          Pembayaran diproses melalui halaman resmi PT Midtrans
+          {payment.orderId ? ` untuk pesanan ${payment.orderId}` : ''}. Pada lingkungan Sandbox atau akun mitra tertentu, nama merchant di layar Midtrans mengikuti identitas merchant terdaftar sebelum Anda kembali ke dashboard studio.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '16px' }}>
           <a

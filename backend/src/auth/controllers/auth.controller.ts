@@ -5,7 +5,7 @@ import type { Response } from 'express';
 import { Db } from '../../shared/db';
 import { csrf } from '../../shared/csrf';
 import { AuditService } from '../../shared/audit.service';
-import { AuthRequest, SessionGuard } from '../../shared/security';
+import { AuthRequest, SessionGuard, validateSessionActor } from '../../shared/security';
 import { ChangePasswordDto, CompletePasswordResetDto, ForgotPasswordDto, LoginDto, RegisterDto } from '../dto/auth.dto';
 import { AuthService } from '../services/auth.service';
 import { PasswordResetService } from '../services/password-reset.service';
@@ -17,13 +17,40 @@ export class AuthController {
   private readonly passwordReset: PasswordResetService;
 
   constructor(
-    db: Db,
+    private readonly db: Db,
     @Optional() audit?: AuditService,
     @Optional() authService?: AuthService,
     @Optional() passwordResetService?: PasswordResetService,
   ) {
     this.service = authService ?? new AuthService(db, audit);
     this.passwordReset = passwordResetService ?? new PasswordResetService(db, audit);
+  }
+
+  @Get('session')
+  @ApiOkResponse({
+    description: 'Pemeriksaan ringan status sesi saat muat awal agar halaman tamu tidak menghasilkan 401 di konsol.',
+  })
+  async session(@Req() req: AuthRequest) {
+    const result = await validateSessionActor(this.db, req);
+    if (result.status !== 'ok') {
+      return { authenticated: false, mustChangePassword: false, user: null };
+    }
+    const actor = result.actor;
+    const avatarUrl = actor.avatar_media_id ? `/api/v1/media/avatars/${actor.avatar_media_id}` : null;
+    return {
+      authenticated: true,
+      mustChangePassword: actor.password_change_required,
+      user: {
+        id: actor.id,
+        email: actor.email,
+        fullName: actor.full_name,
+        role: actor.role,
+        permissions: actor.permissions ?? [],
+        passwordChangeRequired: actor.password_change_required,
+        avatarMediaId: actor.avatar_media_id ?? null,
+        avatarUrl,
+      },
+    };
   }
 
   @Get('csrf')

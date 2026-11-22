@@ -116,7 +116,7 @@ export function LegalPage({ kind, studioName, studioAddress, contactEmail, go }:
           </button>
         ))}
         {privacyEmail && (
-          <a href={`mailto:${privacyEmail}`} className="button button-text">
+          <a href={`mailto:${privacyEmail}`} className="button button-text legal-contact-link">
             Kontak Privasi: {privacyEmail}
           </a>
         )}

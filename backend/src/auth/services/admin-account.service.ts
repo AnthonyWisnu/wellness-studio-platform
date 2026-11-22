@@ -39,6 +39,8 @@ export class AdminAccountService {
 
   async listAccounts(filter: AccountFilter) {
     const cleanQ = filter.q?.trim() ? escapeLike(filter.q.trim()) : null;
+    const cleanRole = filter.role?.trim() || null;
+    const cleanPermission = filter.permission?.trim() || null;
     const found = await this.db.query(
       `SELECT id, email, full_name AS "fullName", role,
               COALESCE(permissions, '{}') AS permissions,
@@ -47,9 +49,14 @@ export class AdminAccountService {
               created_at AS "createdAt"
        FROM app_users
        WHERE ($1::text IS NULL OR email::text ILIKE '%'||$1||'%' ESCAPE '\\' OR full_name ILIKE '%'||$1||'%' ESCAPE '\\')
-         AND ($2::text IS NULL OR role = $2)
-       ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
-      [cleanQ, filter.role ?? null, filter.limit ?? 20, ((filter.page ?? 1) - 1) * (filter.limit ?? 20)],
+         AND (
+           $2::text IS NULL
+           OR role = $2
+           OR ($2 = 'finance' AND role = 'admin' AND ('finance_reports' = ANY(COALESCE(permissions, '{}')) OR 'finance_payouts' = ANY(COALESCE(permissions, '{}'))))
+         )
+         AND ($3::text IS NULL OR (role = 'admin' AND $3 = ANY(COALESCE(permissions, '{}'))))
+       ORDER BY created_at DESC LIMIT $4 OFFSET $5`,
+      [cleanQ, cleanRole, cleanPermission, filter.limit ?? 20, ((filter.page ?? 1) - 1) * (filter.limit ?? 20)],
     );
     return found.rows;
   }

@@ -53,7 +53,9 @@ export function PublicTestimonials({ section }: { section: SiteSection }) {
             <blockquote key={`${item.title}-${index}`}>
               <p>“{item.body}”</p>
               <footer>
-                {item.mediaId && <img src={siteMediaUrl(item.mediaId)} alt="" />}
+                {item.mediaId && (
+                  <img src={siteMediaUrl(item.mediaId)} alt="" loading="lazy" fetchPriority="low" decoding="async" />
+                )}
                 <span>
                   <strong>{item.title}</strong>
                   <small>{caption}</small>
@@ -80,7 +82,14 @@ export function PublicGallery({ section, ctx }: { section: SiteSection; ctx: Sit
       </div>
       <div className="zeira-gallery-grid" data-count={ids.length}>
         {ids.map((id, index) => (
-          <img key={id} src={siteMediaUrl(id)} alt={`Foto studio ${index + 1}`} decoding="sync" />
+          <img
+            key={id}
+            src={siteMediaUrl(id)}
+            alt={`Foto studio ${index + 1}`}
+            loading="lazy"
+            fetchPriority="low"
+            decoding="async"
+          />
         ))}
       </div>
     </section>

@@ -42,7 +42,13 @@ export function PublicHero({ section, ctx }: { section: SiteSection; ctx: SiteBl
     return (
       <div className="zeira-hero-band">
         <section className="zeira-schedule-hero shell">
-          <StudioPicture src={bannerImage} alt={bannerTitle || DEFAULT_HERO_ALT} />
+          <StudioPicture
+            src={bannerImage}
+            alt={bannerTitle || DEFAULT_HERO_ALT}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+          />
           <div className="zeira-schedule-hero-content">
             <h1>{bannerTitle}</h1>
             {bannerBody && <p>{bannerBody}</p>}
@@ -79,6 +85,9 @@ export function PublicHero({ section, ctx }: { section: SiteSection; ctx: SiteBl
         className="zeira-hero-image"
         src={currentImage}
         alt={currentTitle ? `${currentTitle} - ${DEFAULT_HERO_ALT}` : DEFAULT_HERO_ALT}
+        loading="eager"
+        fetchPriority="high"
+        decoding="async"
         style={{ animation: 'fadeIn 0.6s ease-in-out' }}
       />
       <div className="zeira-hero-scrim" />
@@ -118,11 +127,14 @@ export function PublicHero({ section, ctx }: { section: SiteSection; ctx: SiteBl
             {Array.from({ length: totalSlides }).map((_, index) => (
               <button
                 key={index}
+                type="button"
                 className={index === currentSlide ? 'active' : ''}
                 aria-label={`Gambar ${index + 1}`}
                 aria-current={index === currentSlide ? 'true' : undefined}
                 onClick={() => setSlideIndex(index)}
-              />
+              >
+                <span className="zeira-hero-dot-bar" aria-hidden="true" />
+              </button>
             ))}
           </div>
         </>

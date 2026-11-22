@@ -28,18 +28,25 @@ export function resolveMidtransEnvironment(): MidtransEnvironment {
 }
 
 export function isMidtransKeyValidForEnv(
-  kind: 'server' | 'client',
+  kind: 'server' | 'client' | 'signature',
   key: string,
   env: MidtransEnvironment,
 ): boolean {
-  if (!key || key.length > 128) return false;
+  const normalized = key?.trim();
+  if (!normalized || normalized.length > 128) return false;
+  if (kind === 'signature') {
+    if (env === 'production' && /^SB-/i.test(normalized)) return false;
+    return /^(?:(SB-)?Mid-server-)?[A-Za-z0-9._~-]{12,128}$/.test(normalized);
+  }
   if (env === 'production') {
     // Pada produksi, kunci Sandbox berawalan SB- wajib ditolak tegas.
-    return kind === 'server' ? /^Mid-server-[A-Za-z0-9_-]+$/.test(key) : /^Mid-client-[A-Za-z0-9_-]+$/.test(key);
+    return kind === 'server'
+      ? /^Mid-server-[A-Za-z0-9._~-]+$/.test(normalized)
+      : /^Mid-client-[A-Za-z0-9._~-]+$/.test(normalized);
   }
   return kind === 'server'
-    ? /^(SB-)?Mid-server-[A-Za-z0-9_-]+$/.test(key)
-    : /^(SB-)?Mid-client-[A-Za-z0-9_-]+$/.test(key);
+    ? /^(SB-)?Mid-server-[A-Za-z0-9._~-]+$/.test(normalized)
+    : /^(SB-)?Mid-client-[A-Za-z0-9._~-]+$/.test(normalized);
 }
 
 export type SnapTransaction = { token: string; redirect_url: string };
@@ -88,10 +95,12 @@ export function parseMidtransNotification(raw: unknown): MidtransNotification | 
 export class MidtransClient {
   readonly environment: MidtransEnvironment;
   private readonly endpoints: (typeof MIDTRANS_ENDPOINTS)[MidtransEnvironment];
+  private readonly webhookSecretKey: string;
 
   constructor(
     private readonly serverKey: string,
     environment: MidtransEnvironment = resolveMidtransEnvironment(),
+    signatureKey?: string,
   ) {
     this.environment = environment;
     this.endpoints = MIDTRANS_ENDPOINTS[environment];
@@ -101,6 +110,19 @@ export class MidtransClient {
           ? 'Server Key Midtrans Produksi tidak valid atau masih memakai kunci Sandbox'
           : 'Server Key Midtrans Sandbox tidak tersedia atau tidak valid',
       );
+    }
+    const cleanSig = signatureKey?.trim();
+    if (cleanSig) {
+      if (!isMidtransKeyValidForEnv('signature', cleanSig, environment)) {
+        throw new Error(
+          environment === 'production'
+            ? 'Signature Secret Key Midtrans Produksi tidak valid atau masih memakai kunci Sandbox'
+            : 'Signature Secret Key Midtrans Sandbox tidak valid',
+        );
+      }
+      this.webhookSecretKey = cleanSig;
+    } else {
+      this.webhookSecretKey = serverKey;
     }
   }
 
@@ -228,7 +250,7 @@ export class MidtransClient {
   verifyNotificationSignature(notification: MidtransNotification): boolean {
     if (!/^[a-fA-F0-9]{128}$/.test(notification.signature_key ?? '')) return false;
     const expected = createHash('sha512')
-      .update(`${notification.order_id}${notification.status_code}${notification.gross_amount}${this.serverKey}`)
+      .update(`${notification.order_id}${notification.status_code}${notification.gross_amount}${this.webhookSecretKey}`)
       .digest();
     const actual = Buffer.from(notification.signature_key, 'hex');
     return expected.length === actual.length && timingSafeEqual(expected, actual);

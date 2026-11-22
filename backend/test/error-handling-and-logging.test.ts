@@ -101,6 +101,7 @@ test('redactSensitive menyamarkan field sensitif, token inline, dan menangani re
   const circular: Record<string, unknown> = {
     password: 'rahasia-pengguna-123',
     serverKey: 'Mid-server-fixture-secret',
+    signatureKey: 'Mid-server-fixture~sig',
     accountNumber: '8820192831',
     healthNote: 'cedera lutut',
     nested: { cookie: 'wellness.sid=abc', safeField: 'ok' },
@@ -110,14 +111,17 @@ test('redactSensitive menyamarkan field sensitif, token inline, dan menangani re
   const redacted = redactSensitive(circular) as Record<string, unknown>;
   assert.equal(redacted.password, '[REDACTED]');
   assert.equal(redacted.serverKey, '[REDACTED]');
+  assert.equal(redacted.signatureKey, '[REDACTED]');
   assert.equal(redacted.accountNumber, '[REDACTED]');
   assert.equal(redacted.healthNote, '[REDACTED]');
   assert.equal((redacted.nested as Record<string, unknown>).cookie, '[REDACTED]');
   assert.equal((redacted.nested as Record<string, unknown>).safeField, 'ok');
   assert.equal(redacted.self, '[CIRCULAR]');
 
-  const line = redactString('Auth Bearer tok123 dan health:v1:k1:aaa:bbb:ccc serta Mid-server-xyz99');
-  assert.doesNotMatch(line, /tok123|aaa:bbb:ccc|Mid-server-xyz99/);
+  const line = redactString(
+    'Auth Bearer tok123 dan health:v1:k1:aaa:bbb:ccc serta SB-Mid-server-xyz~tail99',
+  );
+  assert.doesNotMatch(line, /tok123|aaa:bbb:ccc|xyz|tail99/);
 });
 
 test('correlationIdMiddleware menerima X-Request-Id aman dan membuat UUID bila tidak valid', () => {

@@ -36,7 +36,17 @@ export function AdminPaymentSettings({
         <p>Merchant ID: {paymentSettings?.merchantId ?? '-'}</p>
         <p>Client Key: {paymentSettings?.clientKey ?? '-'}</p>
         <p>
-          Server Key: {paymentSettings?.serverKeyConfigured ? 'Tersimpan aman di backend' : 'Belum ada'}
+          Server API Key:{' '}
+          {paymentSettings?.serverKeyConfigured ? 'Tersimpan terenkripsi di backend' : 'Belum ada'}
+        </p>
+        <p>
+          Signature Secret Key:{' '}
+          {paymentSettings?.signatureKeyConfigured
+            ? 'Tersimpan terpisah di backend'
+            : 'Mengikuti Server API Key bawaan'}
+        </p>
+        <p className="live-note" style={{ marginBottom: '12px' }}>
+          Pastikan nama merchant pada pengaturan dasbor Midtrans selaras dengan nama studio di situs agar tampilan halaman Snap konsisten bagi pelanggan.
         </p>
         <button
           className="button button-outline"
@@ -57,13 +67,13 @@ export function AdminPaymentSettings({
       <form className="panel live-form" onSubmit={(event) => void saveGateway(event)}>
         <h2>Perbarui Kredensial</h2>
         <p>
-          Masukkan kredensial Midtrans sesuai mode lingkungan server aktif. Server Key dikirim terenkripsi ke
-          backend dan tidak ditampilkan kembali.
+          Masukkan kredensial Midtrans sesuai mode lingkungan server aktif (termasuk format Access Key modern seperti <code>SB-Mid-server-...~...</code>). Transmisi ke server produksi wajib melalui HTTPS, dan kunci rahasia disimpan terenkripsi AES-256-GCM di backend tanpa ditampilkan kembali.
         </p>
         <label>
           Merchant ID
           <input
             required
+            placeholder="Contoh: G123456789"
             value={gatewayForm.merchantId}
             onChange={(event) => setGatewayForm({ ...gatewayForm, merchantId: event.target.value })}
           />
@@ -72,18 +82,30 @@ export function AdminPaymentSettings({
           Client Key
           <input
             required
+            placeholder="Contoh: Mid-client-..."
             value={gatewayForm.clientKey}
             onChange={(event) => setGatewayForm({ ...gatewayForm, clientKey: event.target.value })}
           />
         </label>
         <label>
-          Server Key
+          API Key / Server Key
           <input
             required
             type="password"
             autoComplete="off"
+            placeholder="Contoh: SB-Mid-server-... atau Mid-server-..."
             value={gatewayForm.serverKey}
             onChange={(event) => setGatewayForm({ ...gatewayForm, serverKey: event.target.value })}
+          />
+        </label>
+        <label>
+          Signature Secret Key (opsional)
+          <input
+            type="password"
+            autoComplete="off"
+            placeholder="Kosongkan jika sama dengan Server Key bawaan"
+            value={gatewayForm.signatureKey}
+            onChange={(event) => setGatewayForm({ ...gatewayForm, signatureKey: event.target.value })}
           />
         </label>
         <button className="button button-create" disabled={busy}>

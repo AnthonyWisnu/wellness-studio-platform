@@ -6,6 +6,7 @@ import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { AuthRequest, assertRole, SessionGuard } from '../../shared/security';
 import { setInlineImageSecurityHeaders } from '../../shared/media-storage';
+import { isPayoutEncryptionConfigured } from '../payout-crypto';
 import { CreateWithdrawalDto } from '../dto/withdrawal.dto';
 import { WithdrawalService } from '../services/withdrawal.service';
 
@@ -33,6 +34,12 @@ export class CustomerWithdrawalController {
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ) {
     return this.service.requestWithdrawal(assertRole(req, 'customer'), body, idempotencyKey, req);
+  }
+
+  @Get('withdrawals/availability')
+  availability(@Req() req: AuthRequest) {
+    assertRole(req, 'customer');
+    return { available: isPayoutEncryptionConfigured() };
   }
 
   @Get('withdrawals')

@@ -1,4 +1,5 @@
 import type { AdminAccount } from '../../../shared/api'
+import { ALL_STAFF_PERMISSIONS } from './staff-permissions-config'
 
 function roleMeta(role: string) {
   if (role === 'superadmin') return { tone: 'seg-ink', label: 'Superadmin' }
@@ -9,21 +10,16 @@ function roleMeta(role: string) {
 
 export function AccountRoleBadges({ row }: { row: AdminAccount }) {
   const badge = roleMeta(row.role)
+  const activePerms = row.permissions ?? []
   return (
-    <div className="saas-split-badge">
+    <div className="saas-split-badge" style={{ flexWrap: 'wrap', maxWidth: '100%' }}>
       <span className={`saas-split-segment ${badge.tone}`}>{badge.label}</span>
-      {row.role === 'admin' && row.permissions?.includes('finance_reports') && (
-        <span className="saas-split-segment seg-blue">Keuangan</span>
-      )}
-      {row.role === 'admin' && row.permissions?.includes('front_desk') && (
-        <span className="saas-split-segment seg-green">Meja Depan</span>
-      )}
-      {row.role === 'admin' && row.permissions?.includes('classes_schedule') && (
-        <span className="saas-split-segment seg-amber">Jadwal Kelas</span>
-      )}
-      {row.role === 'admin' && row.permissions?.includes('community_events') && (
-        <span className="saas-split-segment seg-violet">Event Komunitas</span>
-      )}
+      {row.role === 'admin' &&
+        ALL_STAFF_PERMISSIONS.filter((p) => activePerms.includes(p.key)).map((perm) => (
+          <span key={perm.key} className={`saas-split-segment ${perm.badgeTone}`}>
+            {perm.shortLabel}
+          </span>
+        ))}
     </div>
   )
 }

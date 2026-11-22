@@ -17,6 +17,7 @@ import { usePaymentReturnSync } from './usePaymentReturnSync'
 import { STUDIO_PROFILE } from '../config/studio-profile'
 import type { LegalDocumentKind } from '../features/public/legal-content'
 import '../styles'
+import '../shared/components/ModalOverlay.css'
 import './LiveApp.css'
 import '../features/public/StitchPublic.css'
 

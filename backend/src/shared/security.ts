@@ -129,42 +129,46 @@ export function isSessionExpiredAbsolute(
   return nowMs - createdAt > maxAbsoluteMs;
 }
 
-@Injectable()
-export class SessionGuard implements CanActivate {
-  constructor(private readonly db: Db) {}
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<AuthRequest>();
-    if (!req.session.userId) throw new UnauthorizedException('Silakan login');
-    const found = await this.db.query<
-      Actor & { password_hash: string; disabled_at: Date | null; temporary_password_expires_at: Date | null }
-    >(
-      `SELECT password_hash, id, email, full_name, role, password_change_required,
-              disabled_at, temporary_password_expires_at,
-              avatar_media_id, COALESCE(permissions, '{}') AS permissions
-       FROM app_users WHERE id = $1`,
-      [req.session.userId],
-    );
-    const actor = found.rows[0];
-    if (!actor || actor.disabled_at || isCompromisedDemoHash(actor.password_hash)) {
-      await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
-      throw new UnauthorizedException('Sesi tidak valid');
-    }
-    if (isSessionExpiredAbsolute(actor.role, req.session.createdAt)) {
-      await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
-      throw new UnauthorizedException('Sesi telah berakhir. Silakan masuk kembali.');
-    }
-    if (!req.session.createdAt) {
-      req.session.createdAt = Date.now();
-    }
-    if (
-      actor.password_change_required &&
-      actor.temporary_password_expires_at &&
-      actor.temporary_password_expires_at.getTime() <= Date.now()
-    ) {
-      await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
-      throw new UnauthorizedException('Kata sandi sementara sudah kedaluwarsa. Hubungi admin studio.');
-    }
-    req.actor = {
+export type SessionValidationResult =
+  | { status: 'none' }
+  | { status: 'invalid'; message: string }
+  | { status: 'ok'; actor: Actor };
+
+/** Memvalidasi cookie sesi saat ini terhadap DB tanpa melempar pengecualian HTTP. */
+export async function validateSessionActor(db: Db, req: AuthRequest): Promise<SessionValidationResult> {
+  if (!req.session?.userId) return { status: 'none' };
+  const found = await db.query<
+    Actor & { password_hash: string; disabled_at: Date | null; temporary_password_expires_at: Date | null }
+  >(
+    `SELECT password_hash, id, email, full_name, role, password_change_required,
+            disabled_at, temporary_password_expires_at,
+            avatar_media_id, COALESCE(permissions, '{}') AS permissions
+     FROM app_users WHERE id = $1`,
+    [req.session.userId],
+  );
+  const actor = found.rows[0];
+  if (!actor || actor.disabled_at || isCompromisedDemoHash(actor.password_hash)) {
+    await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
+    return { status: 'invalid', message: 'Sesi tidak valid' };
+  }
+  if (isSessionExpiredAbsolute(actor.role, req.session.createdAt)) {
+    await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
+    return { status: 'invalid', message: 'Sesi telah berakhir. Silakan masuk kembali.' };
+  }
+  if (!req.session.createdAt) {
+    req.session.createdAt = Date.now();
+  }
+  if (
+    actor.password_change_required &&
+    actor.temporary_password_expires_at &&
+    actor.temporary_password_expires_at.getTime() <= Date.now()
+  ) {
+    await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
+    return { status: 'invalid', message: 'Kata sandi sementara sudah kedaluwarsa. Hubungi admin studio.' };
+  }
+  return {
+    status: 'ok',
+    actor: {
       id: actor.id,
       email: actor.email,
       full_name: actor.full_name,
@@ -172,8 +176,23 @@ export class SessionGuard implements CanActivate {
       password_change_required: actor.password_change_required,
       avatar_media_id: actor.avatar_media_id,
       permissions: actor.permissions,
-    };
-    if (actor.password_change_required && !['/api/v1/auth/change-password', '/api/v1/auth/logout'].includes(req.path)) {
+    },
+  };
+}
+
+@Injectable()
+export class SessionGuard implements CanActivate {
+  constructor(private readonly db: Db) {}
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const req = context.switchToHttp().getRequest<AuthRequest>();
+    const result = await validateSessionActor(this.db, req);
+    if (result.status === 'none') throw new UnauthorizedException('Silakan login');
+    if (result.status === 'invalid') throw new UnauthorizedException(result.message);
+    req.actor = result.actor;
+    if (
+      result.actor.password_change_required &&
+      !['/api/v1/auth/change-password', '/api/v1/auth/logout'].includes(req.path)
+    ) {
       throw new ForbiddenException('Ganti kata sandi sementara lebih dulu');
     }
     return true;

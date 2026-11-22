@@ -1,3 +1,5 @@
+import { WALLET_ENTRY_KIND_LABEL } from '../../shared/format'
+
 const stateLabel: Record<string, string> = {
   confirmed: 'Terkonfirmasi',
   pending_payment: 'Menunggu pembayaran',
@@ -12,15 +14,7 @@ export const sourceLabel: Record<string, string> = {
   single: 'Satuan',
   free: 'Gratis',
 }
-export const kindLabel: Record<string, string> = {
-  class_refund: 'Pengembalian kelas',
-  late_payment: 'Pembayaran terlambat',
-  class_purchase: 'Pembelian kelas',
-  reservation_release: 'Pelepasan saldo tertahan',
-  correction: 'Koreksi',
-  payout_withdrawal: 'Penarikan saldo',
-  payout_refund: 'Pengembalian penarikan ditolak',
-}
+export const kindLabel: Record<string, string> = WALLET_ENTRY_KIND_LABEL
 export function label(value: string | null) {
   return value ? (stateLabel[value] ?? value) : '-'
 }

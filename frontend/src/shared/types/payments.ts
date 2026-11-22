@@ -18,4 +18,5 @@ export type PaymentSettings = {
   merchantId?: string
   clientKey?: string
   serverKeyConfigured?: boolean
+  signatureKeyConfigured?: boolean
 }

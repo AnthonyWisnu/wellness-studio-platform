@@ -787,3 +787,30 @@
   gap: 12px;
   margin-bottom: 18px;
 }
+
+@media (max-width: 640px) {
+  .live-coach-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .live-coach-tab-btn {
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 12px;
+    white-space: normal;
+  }
+
+  .live-coach-search-date-row {
+    grid-template-columns: 1fr;
+  }
+
+  .live-coach-search-box,
+  .live-date-input-wrap,
+  .live-coach-filter input {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}

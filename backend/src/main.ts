@@ -10,6 +10,7 @@ import { LockersService } from './lockers/lockers';
 import { appLogger } from './shared/logging/app-logger';
 import { cleanupRateLimitTables } from './shared/rate-limit';
 import { loadAppConfig } from './config/app-config';
+import { isPayoutEncryptionConfigured } from './finance/payout-crypto';
 
 process.on('unhandledRejection', (reason: unknown) => {
   appLogger.error('Process', 'Promise rejection tidak tertangani', { error: reason });
@@ -46,6 +47,9 @@ async function withAdvisoryLock(db: Db, lockId: number, taskName: string, fn: ()
 
 async function bootstrap() {
   const config = loadAppConfig();
+  if (!isPayoutEncryptionConfigured()) {
+    appLogger.warn('Bootstrap', 'Kunci enkripsi data pencairan (PAYOUT_DATA_KEY_ID / PAYOUT_DATA_KEYS) belum dikonfigurasi');
+  }
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   configureApp(app, config);
 

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Printer, X } from 'lucide-react'
 import QRCode from 'qrcode'
 import type { Actor, Booking } from '../../shared/api'
 import { formatDate, localTime } from '../../shared/format'
+import { useAccessibleModal } from '../../shared/useAccessibleModal'
+import '../../shared/components/ModalOverlay.css'
 import './TicketModal.css'
 
 export function TicketModal({
@@ -19,14 +21,8 @@ export function TicketModal({
   onClose: () => void
 }) {
   const [qrUrl, setQrUrl] = useState<string>('')
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useAccessibleModal({ open: true, onClose, containerRef: dialogRef })
 
   useEffect(() => {
     const payload = JSON.stringify({
@@ -52,14 +48,16 @@ export function TicketModal({
   }
 
   return (
-    <div
-      className="wellness-ticket-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ticket-modal-title"
-      onClick={onClose}
-    >
-      <div className="wellness-ticket-card" onClick={(e) => e.stopPropagation()}>
+    <div className="wellness-ticket-overlay" onClick={onClose}>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ticket-modal-title"
+        className="wellness-ticket-card"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="wellness-ticket-header">
           <div className="wellness-ticket-brand">
             <h3>{studioName || 'Wellness Studio'}</h3>

@@ -7,6 +7,9 @@ import {
   ALLOWED_STAFF_PERMISSIONS,
   UpdateStaffPermissionsDto,
 } from '../src/auth/dto/staff-permissions.dto';
+import { AccountFilter, StaffDto } from '../src/auth/dto/auth.dto';
+import { AdminAccountService } from '../src/auth/services/admin-account.service';
+import type { Db } from '../src/shared/db';
 import { assertAnyPermission, assertPermission } from '../src/shared/security';
 
 test('UpdateStaffPermissionsDto menerima izin staf yang valid', async () => {
@@ -79,4 +82,54 @@ test('assertPermission menegakkan least privilege untuk admin modular, array kos
   assert.equal(assertPermission(makeReq('superadmin', []), 'finance_payouts').role, 'superadmin');
   assert.equal(assertAnyPermission(makeReq('admin', ['studio_content']), 'classes_schedule', 'studio_content').role, 'admin');
   assert.throws(() => assertAnyPermission(makeReq('admin', ['lockers']), 'classes_schedule', 'studio_content'), ForbiddenException);
+});
+
+test('AccountFilter menerima filter permission sah serta menolak kunci tak dikenal, dan createStaff menyimpan Staf Admin berizin dinamis', async () => {
+  const okFilter = plainToInstance(AccountFilter, { role: 'admin', permission: 'finance_reports' });
+  assert.equal((await validate(okFilter)).length, 0);
+
+  const badFilter = plainToInstance(AccountFilter, { permission: 'invalid_perm' });
+  assert.equal((await validate(badFilter)).length > 0, true);
+
+  const staffDto = plainToInstance(StaffDto, {
+    email: 'staf.keuangan@wellness.example.test',
+    fullName: 'Staf Keuangan Studio',
+    password: 'SandiPanjangMinimal12!',
+    role: 'admin',
+    permissions: ['finance_reports', 'finance_payouts'],
+  });
+  assert.equal((await validate(staffDto)).length, 0);
+
+  const calls: Array<{ sql: string; params: unknown[] }> = [];
+  const fakeDb = {
+    async transaction<T>(fn: (client: { query: (sql: string, params: unknown[]) => Promise<{ rows: Array<{ id: string }> }> }) => Promise<T>) {
+      return fn({
+        async query(sql: string, params: unknown[]) {
+          calls.push({ sql, params });
+          return { rows: [{ id: '00000000-0000-4000-8000-000000000099' }] };
+        },
+      });
+    },
+    async query(sql: string, params: unknown[]) {
+      calls.push({ sql, params });
+      return { rows: [] };
+    },
+  } as unknown as Db;
+
+  const created = await new AdminAccountService(fakeDb).createStaff(
+    { id: 'super-1', email: 'super@studio.test', full_name: 'Owner', role: 'superadmin', password_change_required: false },
+    staffDto,
+    { headers: {}, ip: '127.0.0.1' } as never,
+  );
+  assert.deepEqual(created, {
+    id: '00000000-0000-4000-8000-000000000099',
+    role: 'admin',
+    permissions: ['finance_reports', 'finance_payouts'],
+  });
+
+  await new AdminAccountService(fakeDb).listAccounts(okFilter);
+  const selectCall = calls.find((c) => c.sql.includes('FROM app_users'));
+  assert.ok(selectCall);
+  assert.equal(selectCall.params[1], 'admin');
+  assert.equal(selectCall.params[2], 'finance_reports');
 });

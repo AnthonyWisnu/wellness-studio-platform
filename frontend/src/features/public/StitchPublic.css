@@ -286,8 +286,8 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.42);
   border-radius: 0;
   background: rgba(15, 23, 42, 0.72);
@@ -314,24 +314,35 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 24px;
+  bottom: 8px;
   display: flex;
-  gap: 6px;
+  gap: 2px;
 }
 
 .zeira-hero-dots button {
-  width: 14px;
-  height: 4px;
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
   padding: 0;
   border-radius: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.zeira-hero-dot-bar {
+  display: block;
+  width: 14px;
+  height: 4px;
   background: rgba(255, 255, 255, 0.45);
   transition:
     width var(--motion-fast) ease,
     background var(--motion-fast) ease;
 }
 
-.zeira-hero-dots button.active {
+.zeira-hero-dots button.active .zeira-hero-dot-bar {
   width: 32px;
   background: #ffffff;
 }
@@ -547,8 +558,8 @@
 }
 
 .zeira-shelf-foot .zeira-btn {
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 16px;
   font-size: var(--text-xs);
 }
 
@@ -693,7 +704,7 @@
   border-radius: 0;
   background: var(--color-primary);
   color: #ffffff;
-  min-height: 38px;
+  min-height: 44px;
   width: 100%;
   padding: 0 14px;
   display: inline-flex;
@@ -2015,7 +2026,7 @@
   }
 
   .zeira-hero-center {
-    inset: 52px 54px 56px;
+    inset: 52px 58px 60px;
   }
 
   .zeira-hero-center h1 {
@@ -2023,8 +2034,8 @@
   }
 
   .zeira-hero-arrow {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
   }
 
   .zeira-hero-prev {

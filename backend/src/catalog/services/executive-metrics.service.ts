@@ -31,24 +31,37 @@ export class ExecutiveMetricsService {
         disputedTxCount: number;
         disputedAmount: string;
       }>(
-        `SELECT
+        `WITH bounds AS (
+           SELECT
+             (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1) AS start_at,
+             ((date_trunc('month', now() AT TIME ZONE $1) + interval '1 month') AT TIME ZONE $1) AS end_at
+         )
+         SELECT
            COALESCE(SUM(gross_amount_idr), 0)::text AS "totalRevenue",
-           COALESCE(SUM(gross_amount_idr) FILTER (WHERE created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)), 0)::text AS "monthlyRevenue",
+           COALESCE(SUM(gross_amount_idr) FILTER (WHERE created_at >= bounds.start_at AND created_at < bounds.end_at), 0)::text AS "monthlyRevenue",
            COALESCE(SUM(gross_amount_idr) FILTER (WHERE needs_finance_review = false), 0)::text AS "cleanRevenue",
-           COUNT(*) FILTER (WHERE status = 'success' AND created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1))::int AS "monthlyTxCount",
+           COUNT(*) FILTER (WHERE status = 'success' AND created_at >= bounds.start_at AND created_at < bounds.end_at)::int AS "monthlyTxCount",
            COUNT(*) FILTER (WHERE status = 'success')::int AS "totalTxCount",
            COUNT(*) FILTER (WHERE needs_finance_review = true)::int AS "disputedTxCount",
            COALESCE(SUM(gross_amount_idr) FILTER (WHERE needs_finance_review = true), 0)::text AS "disputedAmount"
          FROM payment_transactions
+         CROSS JOIN bounds
          WHERE status = 'success'`,
         [tz],
       ),
       this.db.query<{ avgOccupancyPct: number }>(
-        `SELECT COALESCE(ROUND((COALESCE(SUM(b.booked), 0)::numeric / NULLIF(SUM(s.capacity), 0)::numeric) * 100), 0)::int AS "avgOccupancyPct"
+        `WITH bounds AS (
+           SELECT
+             (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1) AS start_at,
+             ((date_trunc('month', now() AT TIME ZONE $1) + interval '1 month') AT TIME ZONE $1) AS end_at
+         )
+         SELECT COALESCE(ROUND((COALESCE(SUM(b.booked), 0)::numeric / NULLIF(SUM(s.capacity), 0)::numeric) * 100), 0)::int AS "avgOccupancyPct"
          FROM class_sessions s
+         CROSS JOIN bounds
          LEFT JOIN (SELECT session_id, count(*)::int AS booked FROM bookings WHERE status = 'confirmed' GROUP BY session_id) b ON b.session_id = s.id
          WHERE s.status != 'cancelled'
-           AND s.starts_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)`,
+           AND s.starts_at >= bounds.start_at
+           AND s.starts_at < bounds.end_at`,
         [tz],
       ),
       this.db.query<{ dayDate: string; totalCapacity: number; totalBooked: number; occupancyPct: number }>(
@@ -84,26 +97,41 @@ export class ExecutiveMetricsService {
         completedAmount: string;
         monthlyCompletedAmount: string;
       }>(
-        `SELECT
+        `WITH bounds AS (
+           SELECT
+             (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1) AS start_at,
+             ((date_trunc('month', now() AT TIME ZONE $1) + interval '1 month') AT TIME ZONE $1) AS end_at
+         )
+         SELECT
            COUNT(*) FILTER (WHERE status = 'pending')::int AS "pendingCount",
            COALESCE(SUM(amount_idr) FILTER (WHERE status = 'pending'), 0)::text AS "pendingAmount",
            COUNT(*) FILTER (WHERE status = 'completed')::int AS "completedCount",
            COALESCE(SUM(amount_idr) FILTER (WHERE status = 'completed'), 0)::text AS "completedAmount",
            COALESCE(SUM(amount_idr) FILTER (
              WHERE status = 'completed'
-               AND COALESCE(reviewed_at, created_at) >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)
+               AND COALESCE(reviewed_at, created_at) >= bounds.start_at
+               AND COALESCE(reviewed_at, created_at) < bounds.end_at
            ), 0)::text AS "monthlyCompletedAmount"
-         FROM wallet_withdrawals`,
+         FROM wallet_withdrawals
+         CROSS JOIN bounds`,
         [tz],
       ),
       this.db.query<{ totalBalance: string }>(
         'SELECT COALESCE(SUM(balance_idr), 0)::text AS "totalBalance" FROM wallet_accounts',
       ),
       this.db.query<{ category: string; sessionCount: number }>(
-        `SELECT t.category, COUNT(s.id)::int AS "sessionCount"
+        `WITH bounds AS (
+           SELECT
+             (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1) AS start_at,
+             ((date_trunc('month', now() AT TIME ZONE $1) + interval '1 month') AT TIME ZONE $1) AS end_at
+         )
+         SELECT t.category, COUNT(s.id)::int AS "sessionCount"
          FROM class_sessions s
+         CROSS JOIN bounds
          JOIN class_types t ON t.id = s.class_type_id
-         WHERE s.starts_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1) AND s.status != 'cancelled'
+         WHERE s.starts_at >= bounds.start_at
+           AND s.starts_at < bounds.end_at
+           AND s.status != 'cancelled'
          GROUP BY t.category
          ORDER BY "sessionCount" DESC`,
         [tz],

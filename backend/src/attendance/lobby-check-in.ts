@@ -1,6 +1,35 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Db } from '../shared/db';
 
+export const LOBBY_CHECK_IN_EARLY_MINUTES = 60;
+
+/** Memvalidasi bahwa check-in lobi hanya dicatat dalam jendela kedatangan (60 menit sebelum mulai s.d. akhir kelas). */
+export function assertLobbyCheckInWindowOpen(
+  startsAt: Date,
+  endsAt: Date,
+  timezone: string,
+  now: Date = new Date(),
+): void {
+  const nowMs = now.getTime();
+  const opensAtMs = startsAt.getTime() - LOBBY_CHECK_IN_EARLY_MINUTES * 60_000;
+  if (nowMs < opensAtMs) {
+    const opensAtLabel = new Intl.DateTimeFormat('id-ID', {
+      timeZone: timezone,
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(opensAtMs));
+    throw new ConflictException(
+      `Belum masuk waktu check-in lobi. Check-in dibuka ${LOBBY_CHECK_IN_EARLY_MINUTES} menit sebelum kelas dimulai (${opensAtLabel}).`,
+    );
+  }
+  if (nowMs > endsAt.getTime()) {
+    throw new ConflictException('Sesi kelas sudah berakhir sehingga check-in lobi tidak dapat dicatat');
+  }
+}
+
 /** Records front-desk lobby arrival separately from coach mat attendance. */
 export function checkInAtLobby(db: Db, staffId: string, code: string) {
   return db.transaction(async (client) => {
@@ -16,17 +45,20 @@ export function checkInAtLobby(db: Db, staffId: string, code: string) {
       classTitle: string;
       startsAt: Date;
       endsAt: Date;
+      timezone: string;
     }>(
       `SELECT b.id, b.booking_code AS "bookingCode", b.session_id AS "sessionId",
               b.customer_id AS "customerId", b.status, s.status AS "sessionStatus",
               u.full_name AS "customerName",
               CASE WHEN u.avatar_media_id IS NOT NULL THEN '/api/v1/media/avatars/' || u.avatar_media_id ELSE NULL END AS "avatarUrl",
-              t.title AS "classTitle", s.starts_at AS "startsAt", s.ends_at AS "endsAt"
+              t.title AS "classTitle", s.starts_at AS "startsAt", s.ends_at AS "endsAt",
+              st.timezone
        FROM bookings b
        JOIN class_sessions s ON s.id = b.session_id
        JOIN class_types t ON t.id = s.class_type_id
        JOIN app_users u ON u.id = b.customer_id
-       WHERE b.id::text = $1 OR upper(b.booking_code) = upper($1::text)
+       CROSS JOIN studio st
+       WHERE st.id = 1 AND (b.id::text = $1 OR upper(b.booking_code) = upper($1::text))
        FOR UPDATE OF b`,
       [code],
     );
@@ -35,17 +67,34 @@ export function checkInAtLobby(db: Db, staffId: string, code: string) {
     if (row.status !== 'confirmed' || row.sessionStatus === 'cancelled') {
       throw new ConflictException('Tiket belum aktif atau kelas dibatalkan');
     }
-    const inserted = await client.query(
-      `INSERT INTO lobby_check_ins(booking_id, checked_by)
-       VALUES($1, $2)
-       ON CONFLICT(booking_id) DO NOTHING
-       RETURNING checked_at`,
-      [row.id, staffId],
-    );
-    const arrival = await client.query<{ checked_at: Date }>(
+
+    const existing = await client.query<{ checked_at: Date }>(
       'SELECT checked_at FROM lobby_check_ins WHERE booking_id = $1',
       [row.id],
     );
+    const alreadyCheckedIn = Boolean(existing.rows[0]);
+    let recordedAt = existing.rows[0]?.checked_at;
+
+    if (!alreadyCheckedIn) {
+      assertLobbyCheckInWindowOpen(row.startsAt, row.endsAt, row.timezone);
+      const inserted = await client.query<{ checked_at: Date }>(
+        `INSERT INTO lobby_check_ins(booking_id, checked_by)
+         VALUES($1, $2)
+         ON CONFLICT(booking_id) DO NOTHING
+         RETURNING checked_at`,
+        [row.id, staffId],
+      );
+      if (inserted.rows[0]) {
+        recordedAt = inserted.rows[0].checked_at;
+      } else {
+        const refetched = await client.query<{ checked_at: Date }>(
+          'SELECT checked_at FROM lobby_check_ins WHERE booking_id = $1',
+          [row.id],
+        );
+        recordedAt = refetched.rows[0]?.checked_at;
+      }
+    }
+
     const locker = await client.query<{ code: string }>(
       `SELECT l.code
        FROM locker_assignments a
@@ -56,7 +105,7 @@ export function checkInAtLobby(db: Db, staffId: string, code: string) {
     );
     return {
       success: true,
-      alreadyCheckedIn: inserted.rowCount === 0,
+      alreadyCheckedIn,
       bookingId: row.id,
       bookingCode: row.bookingCode,
       sessionId: row.sessionId,
@@ -66,7 +115,7 @@ export function checkInAtLobby(db: Db, staffId: string, code: string) {
       classTitle: row.classTitle,
       startsAt: row.startsAt,
       endsAt: row.endsAt,
-      recordedAt: arrival.rows[0].checked_at,
+      recordedAt: recordedAt!,
       lockerCode: locker.rows[0]?.code ?? null,
     };
   });

@@ -190,3 +190,24 @@ test('assertPermission mengizinkan peran finance untuk izin operasional finance_
   const actor = assertPermission(req, 'finance_payouts');
   assert.equal(actor.role, 'finance');
 });
+
+test('Server Key Sandbox berkarakter ~ diterima pada sandbox, ditolak di produksi, dan mendukung Signature Secret Key terpisah', () => {
+  const apiKeyWithTilde = 'SB-Mid-server-fixture-tilde-key~2j';
+  const signatureSecret = 'Mid-server-fixture-signature-secret';
+
+  assert.equal(isMidtransKeyValidForEnv('server', apiKeyWithTilde, 'sandbox'), true);
+  assert.equal(isMidtransKeyValidForEnv('server', apiKeyWithTilde, 'production'), false);
+  assert.equal(isMidtransKeyValidForEnv('signature', signatureSecret, 'sandbox'), true);
+
+  const client = new MidtransClient(apiKeyWithTilde, 'sandbox', signatureSecret);
+  const message = { order_id: 'CLS-TILDE-1', status_code: '200', gross_amount: '90000.00' };
+  const validSig = createHash('sha512')
+    .update(`${message.order_id}${message.status_code}${message.gross_amount}${signatureSecret}`)
+    .digest('hex');
+  const wrongSigSignedWithApiKey = createHash('sha512')
+    .update(`${message.order_id}${message.status_code}${message.gross_amount}${apiKeyWithTilde}`)
+    .digest('hex');
+
+  assert.equal(client.verifyNotificationSignature({ ...message, signature_key: validSig }), true);
+  assert.equal(client.verifyNotificationSignature({ ...message, signature_key: wrongSigSignedWithApiKey }), false);
+});

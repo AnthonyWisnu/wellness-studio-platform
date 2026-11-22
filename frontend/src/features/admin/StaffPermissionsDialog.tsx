@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react'
 import { api } from '../../shared/api'
 import type { AdminAccount } from '../../shared/types/auth'
 import { AdminDialog } from './AdminDialog'
+import {
+  ALL_STAFF_PERMISSIONS,
+  STAFF_PERMISSION_PRESETS,
+  type PermissionPresetKey,
+} from './accounts/staff-permissions-config'
 
 type Props = {
   account: AdminAccount | null
@@ -10,33 +15,15 @@ type Props = {
   show: (message: string) => void
 }
 
-type PermissionItem = {
-  key: string
-  label: string
-  desc: string
-}
-
-const ALL_PERMISSIONS: PermissionItem[] = [
-  { key: 'front_desk', label: 'Verifikasi Tiket Lobi', desc: 'Memvalidasi e-ticket QR kedatangan peserta di meja depan' },
-  { key: 'lockers', label: 'Matriks Loker Fisik', desc: 'Melihat status dan menetapkan loker fisik member studio' },
-  { key: 'classes_schedule', label: 'Kelola Kelas & Jadwal', desc: 'Mengatur sesi kelas, kategori kelas, jadwal rutin, dan paket' },
-  { key: 'community_events', label: 'Event Komunitas', desc: 'Mengelola jadwal event luar studio, brosur, dan pendaftar' },
-  { key: 'studio_content', label: 'Konten Situs Publik', desc: 'Mengubah teks, galeri foto, dan tata letak landing page' },
-  { key: 'studio_policy', label: 'Aturan Kebijakan Studio', desc: 'Mengatur batas pembatalan, kuota, dan durasi hold kursi' },
-  { key: 'finance_reports', label: 'Laporan Keuangan', desc: 'Melihat omzet riil, mutasi saldo, dan ekspor rekonsiliasi CSV' },
-  { key: 'finance_payouts', label: 'Persetujuan Payout', desc: 'Memverifikasi dan memproses transfer penarikan dana member' },
-  { key: 'staff_management', label: 'Manajemen Akun Staf', desc: 'Mendaftarkan staf baru dan mereset kata sandi sementara' },
-]
-
 export function StaffPermissionsDialog({ account, onClose, onSaved, show }: Props) {
   const [selected, setSelected] = useState<string[]>(account?.permissions ?? [])
-  const [activePreset, setActivePreset] = useState<'reception' | 'schedule' | 'finance' | 'manager' | null>(null)
+  const [activePreset, setActivePreset] = useState<PermissionPresetKey | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     const perms = account?.permissions ?? []
     setSelected(perms)
-    if (perms.length === ALL_PERMISSIONS.length && ALL_PERMISSIONS.every((p) => perms.includes(p.key))) {
+    if (perms.length === ALL_STAFF_PERMISSIONS.length && ALL_STAFF_PERMISSIONS.every((p) => perms.includes(p.key))) {
       setActivePreset('manager')
     } else {
       setActivePreset(null)
@@ -45,13 +32,6 @@ export function StaffPermissionsDialog({ account, onClose, onSaved, show }: Prop
 
   if (!account) return null
 
-  const PRESET_MAP: Record<'reception' | 'schedule' | 'finance' | 'manager', string[]> = {
-    reception: ['front_desk', 'lockers'],
-    schedule: ['classes_schedule', 'community_events'],
-    finance: ['finance_reports', 'finance_payouts'],
-    manager: ALL_PERMISSIONS.map((p) => p.key),
-  }
-
   function toggle(key: string) {
     setActivePreset(null)
     setSelected((prev) =>
@@ -59,14 +39,14 @@ export function StaffPermissionsDialog({ account, onClose, onSaved, show }: Prop
     )
   }
 
-  function applyPreset(preset: 'reception' | 'schedule' | 'finance' | 'manager') {
+  function applyPreset(preset: PermissionPresetKey) {
     setActivePreset(preset)
-    setSelected(PRESET_MAP[preset])
+    setSelected([...STAFF_PERMISSION_PRESETS[preset].keys])
   }
 
-  function isPresetActive(preset: 'reception' | 'schedule' | 'finance' | 'manager'): boolean {
+  function isPresetActive(preset: PermissionPresetKey): boolean {
     if (activePreset === preset) return true
-    const target = PRESET_MAP[preset]
+    const target = STAFF_PERMISSION_PRESETS[preset].keys
     return selected.length === target.length && target.every((k) => selected.includes(k))
   }
 
@@ -128,7 +108,7 @@ export function StaffPermissionsDialog({ account, onClose, onSaved, show }: Prop
       </div>
 
       <div className="permissions-grid">
-        {ALL_PERMISSIONS.map((p) => {
+        {ALL_STAFF_PERMISSIONS.map((p) => {
           const active = selected.includes(p.key)
           return (
             <label

@@ -82,12 +82,12 @@ export function TransferProofInput({ file, onChange, disabled = false }: Props) 
             alignItems: 'center',
             gap: '6px',
             cursor: disabled ? 'not-allowed' : 'pointer',
-            color: '#475569',
+            color: '#334155',
           }}
         >
-          <Upload size={20} color="#64748b" />
+          <Upload size={20} color="#475569" />
           <span style={{ fontSize: '12.5px', fontWeight: 600 }}>Pilih atau seret berkas bukti transfer</span>
-          <span style={{ fontSize: '11px', color: '#94a3b8' }}>Format JPG, PNG, atau WebP (Maksimal 5 MB)</span>
+          <span style={{ fontSize: '12px', color: '#475569' }}>Format JPG, PNG, atau WebP (Maksimal 5 MB)</span>
         </button>
       ) : (
         <div
@@ -125,7 +125,7 @@ export function TransferProofInput({ file, onChange, disabled = false }: Props) 
               >
                 {file.name}
               </div>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>
+              <div style={{ fontSize: '12px', color: '#475569' }}>
                 {(file.size / 1024).toFixed(0)} KB · Siap diunggah
               </div>
             </div>
@@ -134,14 +134,21 @@ export function TransferProofInput({ file, onChange, disabled = false }: Props) 
             type="button"
             onClick={handleRemove}
             disabled={disabled}
+            aria-label="Hapus berkas"
             style={{
               background: 'transparent',
               border: 'none',
-              padding: '6px',
+              width: '44px',
+              height: '44px',
+              minWidth: '44px',
+              minHeight: '44px',
+              padding: 0,
               cursor: disabled ? 'not-allowed' : 'pointer',
-              color: '#dc2626',
-              display: 'flex',
+              color: '#b91c1c',
+              display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
               borderRadius: 0,
             }}
             title="Hapus berkas"

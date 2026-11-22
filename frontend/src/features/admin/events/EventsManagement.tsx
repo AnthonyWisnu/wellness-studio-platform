@@ -128,6 +128,7 @@ export function EventsManagement({ timezone, show }: Props) {
               <button
                 type="button"
                 className="button button-outline"
+                aria-label={`Ubah event ${evt.title}`}
                 style={{ padding: '6px 8px', fontSize: '12px', minHeight: '38px' }}
                 onClick={() => void openEdit(evt)}
               >

@@ -18,9 +18,15 @@ export function useAuth({ go, show, setBusy, resetCustomer }: Options) {
 
   useEffect(() => {
     let active = true
-    void api<Actor>('/me')
+    void api<{ authenticated: boolean; mustChangePassword: boolean; user: Actor | null }>('/auth/session')
       .then((value) => {
-        if (active) setActor(value)
+        if (!active) return
+        if (value.authenticated && value.user) {
+          setActor(value.user)
+          if (value.mustChangePassword) setMustChangePassword(true)
+        } else {
+          setActor(null)
+        }
       })
       .catch((error) => {
         if (active && error instanceof ApiError && error.status !== 401) show(errorMessage(error))

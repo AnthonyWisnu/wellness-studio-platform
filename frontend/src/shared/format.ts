@@ -31,6 +31,22 @@ export function levelName(level: string) {
   return level === 'beginner' ? 'Pemula' : level === 'intermediate_1' ? 'Lanjutan 1' : 'Lanjutan 2'
 }
 
+export const WALLET_ENTRY_KIND_LABEL: Record<string, string> = {
+  class_refund: 'Pengembalian biaya kelas',
+  late_payment: 'Kredit pembayaran terlambat',
+  class_purchase: 'Pembelian kelas dengan saldo',
+  reservation_release: 'Pelepasan saldo tertahan',
+  correction: 'Penyesuaian saldo studio',
+  payout_withdrawal: 'Penarikan dana saldo',
+  payout_refund: 'Pengembalian penarikan ditolak',
+}
+
+export function walletEntryKindLabel(kind: string, amountIdr?: number): string {
+  if (WALLET_ENTRY_KIND_LABEL[kind]) return WALLET_ENTRY_KIND_LABEL[kind]
+  if (amountIdr !== undefined) return amountIdr >= 0 ? 'Saldo masuk' : 'Saldo digunakan'
+  return 'Penyesuaian saldo'
+}
+
 export function statusName(status: string) {
   return (
     (

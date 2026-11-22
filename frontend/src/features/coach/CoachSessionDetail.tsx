@@ -1,4 +1,5 @@
-import { AlertTriangle, ArrowLeft, CalendarDays, Clock, ShieldCheck, UserCheck, UsersRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AlertTriangle, ArrowLeft, CalendarDays, Clock, Search, ShieldCheck, UserCheck, UsersRound, X } from 'lucide-react'
 import type { CoachParticipants, CoachSession } from '../../shared/api'
 import { formatDate, localDateTime } from '../../shared/format'
 import { CoachParticipantRow } from './CoachParticipantRow'
@@ -24,10 +25,21 @@ export function CoachSessionDetail({
   onMark,
   onMarkAllPresent,
 }: Props) {
+  const [participantSearch, setParticipantSearch] = useState('')
+  useEffect(() => {
+    setParticipantSearch('')
+  }, [session.id])
+
   const presentCount = details?.participants.filter((p) => p.present === true).length ?? 0
   const absentCount = details?.participants.filter((p) => p.present === false).length ?? 0
   const unrecordedCount = details?.participants.filter((p) => p.present === null).length ?? 0
   const healthAlertCount = details?.participants.filter((p) => Boolean(p.healthNote)).length ?? 0
+  const normalizedSearch = participantSearch.trim().toLowerCase()
+  const filteredParticipants = details
+    ? normalizedSearch
+      ? details.participants.filter((p) => p.fullName.toLowerCase().includes(normalizedSearch))
+      : details.participants
+    : []
 
   return (
     <div className="live-coach-detail-view">
@@ -106,14 +118,38 @@ export function CoachSessionDetail({
       </div>
 
       <div className="panel">
-        <h3 style={{ margin: '0 0 16px', fontSize: '1.1rem' }}>Daftar Murid Terdaftar</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '16px' }}>
+          <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Daftar Murid Terdaftar</h3>
+          {details && details.participants.length > 0 && (
+            <div className="live-coach-search-box" style={{ flex: '1 1 240px', maxWidth: '340px' }}>
+              <Search size={14} style={{ color: 'var(--muted)' }} />
+              <input
+                type="text"
+                placeholder="Cari nama murid..."
+                aria-label="Cari nama murid"
+                value={participantSearch}
+                onChange={(e) => setParticipantSearch(e.target.value)}
+              />
+              {participantSearch && (
+                <button
+                  type="button"
+                  aria-label="Bersihkan pencarian"
+                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted)' }}
+                  onClick={() => setParticipantSearch('')}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         {!details ? (
           <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)' }}>
             <p>Memuat daftar peserta...</p>
           </div>
-        ) : details.participants.length ? (
+        ) : filteredParticipants.length ? (
           <div className="live-coach-participants-list">
-            {details.participants.map((person) => (
+            {filteredParticipants.map((person) => (
               <CoachParticipantRow
                 key={person.bookingId}
                 person={person}
@@ -122,6 +158,18 @@ export function CoachSessionDetail({
                 onMark={onMark}
               />
             ))}
+          </div>
+        ) : details.participants.length ? (
+          <div
+            className="panel"
+            style={{ background: '#f8fafc', textAlign: 'center', padding: '28px', border: '1px dashed var(--line)' }}
+          >
+            <p style={{ margin: '0 0 12px', color: 'var(--muted)' }}>
+              Tidak ada murid dengan nama &ldquo;{participantSearch.trim()}&rdquo;.
+            </p>
+            <button type="button" className="button button-outline" onClick={() => setParticipantSearch('')}>
+              Reset pencarian
+            </button>
           </div>
         ) : (
           <div

@@ -1,0 +1,55 @@
+.wellness-ticket-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 9999;
+  padding: 2.5rem 1rem;
+  overflow-y: auto;
+}
+
+.wellness-ticket-card {
+  background: #ffffff;
+  color: var(--color-ink);
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: auto;
+  border-radius: 0;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+  position: relative;
+  border: 1px solid var(--color-border);
+}
+
+@media (max-width: 520px) {
+  .wellness-ticket-overlay {
+    padding: 1rem 0.75rem;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .wellness-ticket-overlay,
+  .wellness-ticket-overlay * {
+    visibility: visible;
+  }
+  .wellness-ticket-overlay {
+    position: absolute;
+    inset: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .wellness-ticket-card {
+    box-shadow: none;
+    border: 1px solid #ccc;
+    margin: 20px auto;
+    max-height: none;
+    overflow: visible;
+  }
+}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { api } from '../../shared/api'
 import { errorMessage } from '../../shared/errors'
-import { localDateTime, money } from '../../shared/format'
+import { localDateTime, money, walletEntryKindLabel } from '../../shared/format'
 import { WalletWithdrawModal } from './WalletWithdrawModal'
 import { WalletWithdrawalsHistory, type CustomerWithdrawal } from './WalletWithdrawalsHistory'
 
@@ -27,6 +27,7 @@ export function CustomerWalletPanel({
 }) {
   const [entries, setEntries] = useState<WalletEntry[]>([])
   const [withdrawals, setWithdrawals] = useState<CustomerWithdrawal[]>([])
+  const [payoutAvailable, setPayoutAvailable] = useState(true)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
 
   const loadData = useCallback(() => {
@@ -36,6 +37,10 @@ export function CustomerWalletPanel({
 
     void api<CustomerWithdrawal[]>('/me/wallet/withdrawals')
       .then(setWithdrawals)
+      .catch(() => {})
+
+    void api<{ available: boolean }>('/me/wallet/withdrawals/availability')
+      .then((res) => setPayoutAvailable(res.available))
       .catch(() => {})
   }, [show])
 
@@ -59,6 +64,11 @@ export function CustomerWalletPanel({
           >
             <ArrowUpRight size={15} /> Tarik Saldo ke Rekening / E-Wallet
           </button>
+          {!payoutAvailable && balance >= 10000 && (
+            <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#991b1b', lineHeight: 1.5 }} role="status">
+              Layanan pengajuan pencairan sementara belum tersedia. Hubungi pengelola studio.
+            </p>
+          )}
           {balance < 10000 && (
             <p style={{ margin: '8px 0 0', fontSize: '11px', color: 'var(--color-muted)', lineHeight: 1.5 }}>
               * Batas minimum pencairan dana adalah <strong>Rp 10.000</strong>. Saldo aktif Anda sebesar{' '}
@@ -81,17 +91,10 @@ export function CustomerWalletPanel({
                 {entry.amountIdr >= 0 ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
               </span>
               <div>
-                <strong>
-                  {entry.kind === 'payout_withdrawal'
-                    ? 'Penarikan dana saldo'
-                    : entry.kind === 'payout_refund'
-                      ? 'Pengembalian penarikan ditolak'
-                      : entry.amountIdr >= 0
-                        ? 'Saldo masuk'
-                        : 'Saldo digunakan'}
-                </strong>
+                <strong>{walletEntryKindLabel(entry.kind, entry.amountIdr)}</strong>
                 <small>
-                  {localDateTime(entry.createdAt, timezone)} · {entry.kind.replace(/_/g, ' ')}
+                  {localDateTime(entry.createdAt, timezone)} ·{' '}
+                  {entry.amountIdr >= 0 ? 'Kredit saldo' : 'Debit saldo'}
                 </small>
               </div>
               <div className="dashboard-wallet-amount">
@@ -111,6 +114,7 @@ export function CustomerWalletPanel({
       <WalletWithdrawModal
         open={withdrawOpen}
         balance={balance}
+        payoutAvailable={payoutAvailable}
         onClose={() => setWithdrawOpen(false)}
         onSuccess={() => {
           loadData()

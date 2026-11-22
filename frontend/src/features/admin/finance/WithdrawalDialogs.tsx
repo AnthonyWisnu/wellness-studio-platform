@@ -82,7 +82,7 @@ export function WithdrawalDialogs({
               </button>
             </div>
             {!canComplete && (
-              <small style={{ color: '#64748b', fontSize: '11px', marginTop: '6px', display: 'block' }}>
+              <small style={{ color: '#475569', fontSize: '12px', marginTop: '6px', display: 'block' }}>
                 Wajib menyertakan minimal salah satu: nomor referensi transfer atau berkas bukti transfer.
               </small>
             )}

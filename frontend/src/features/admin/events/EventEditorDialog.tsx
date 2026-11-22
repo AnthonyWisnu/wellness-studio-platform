@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { api } from '../../../shared/api'
 import { errorMessage } from '../../../shared/errors'
+import { useAccessibleModal } from '../../../shared/useAccessibleModal'
+import '../../../shared/components/ModalOverlay.css'
 import type { ActivityInput, CommunityEvent } from './event-types'
 import { EventActivitiesInput } from './EventActivitiesInput'
 import { buildEventPayload, initialEventActivities } from './event-form-mapper'
@@ -26,6 +28,8 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
   )
   const [activities, setActivities] = useState<ActivityInput[]>(() => initialEventActivities(event))
   const [busy, setBusy] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useAccessibleModal({ open: true, onClose, containerRef: dialogRef })
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -53,22 +57,49 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
   return (
     <div
       className="wellness-ticket-overlay"
-      role="dialog"
-      aria-modal="true"
       onClick={onClose}
-      style={{ alignItems: 'flex-start', padding: '32px 16px', overflowY: 'auto' }}
+      style={{ alignItems: 'flex-start', padding: '24px 12px', overflowY: 'auto' }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="event-editor-title"
         className="panel wellness-ticket-card"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '680px', width: '100%', margin: '0 auto', padding: '24px', maxHeight: 'calc(100vh - 64px)', overflowY: 'auto' }}
+        style={{
+          maxWidth: 'min(680px, 100%)',
+          width: '100%',
+          margin: '0 auto',
+          padding: '24px',
+          maxHeight: 'calc(100vh - 48px)',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px' }}>
           <div>
             <span className="eyebrow">{event ? 'UBAH EVENT' : 'BUAT EVENT BARU'}</span>
-            <h3 style={{ margin: 0 }}>{event ? 'Edit Event Komunitas' : 'Penyelenggaraan Event Luar Studio'}</h3>
+            <h3 id="event-editor-title" style={{ margin: 0 }}>{event ? 'Edit Event Komunitas' : 'Penyelenggaraan Event Luar Studio'}</h3>
           </div>
-          <button type="button" className="button button-text" onClick={onClose} style={{ padding: '6px' }}>
+          <button
+            type="button"
+            className="button button-text"
+            aria-label="Tutup dialog"
+            onClick={onClose}
+            style={{
+              width: '44px',
+              height: '44px',
+              minWidth: '44px',
+              minHeight: '44px',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
             <X size={18} />
           </button>
         </div>
@@ -79,7 +110,7 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
             <input required minLength={3} maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
             <label>
               Nama Tempat / Lokasi
               <input required placeholder="Contoh: Pantai Sanur" value={locationName} onChange={(e) => setLocationName(e.target.value)} />
@@ -100,7 +131,7 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
             />
           </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '10px' }}>
             <label>
               Tanggal Mulai
               <input required type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
@@ -134,9 +165,9 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
             endDate={endDate || startDate}
           />
 
-          <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-            <button type="button" className="button button-outline" onClick={onClose} disabled={busy} style={{ flex: 1 }}>Batal</button>
-            <button type="submit" className="button button-primary" disabled={busy} style={{ flex: 1 }}>Simpan Event</button>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '16px', flexWrap: 'wrap' }}>
+            <button type="button" className="button button-outline" onClick={onClose} disabled={busy} style={{ flex: '1 1 160px', whiteSpace: 'normal' }}>Batal</button>
+            <button type="submit" className="button button-primary" disabled={busy} style={{ flex: '1 1 160px', whiteSpace: 'normal' }}>Simpan Event</button>
           </div>
         </form>
       </div>

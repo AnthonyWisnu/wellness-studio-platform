@@ -26,8 +26,8 @@ const classes: Class[] = [
 ];
 const customerNames = ['Ayu Lestari', 'Dimas Saputra', 'Lila Mahendra', 'Maya Kirana', 'Raka Pratama', 'Sinta Dewi'];
 const assets = [
-  ['logo', 'wellness-mark.png'], ['hero', 'wellness-studio-hero.jpg'], ['yoga', 'yoga-class.jpg'],
-  ['pilates', 'pilates-class.jpg'], ['reception', 'reception-studio.jpg'], ['recovery', 'recovery-studio.jpg'],
+  ['logo', 'wellness-mark.webp'], ['hero', 'wellness-studio-hero.webp'], ['yoga', 'yoga-class.webp'],
+  ['pilates', 'pilates-class.webp'], ['reception', 'reception-studio.webp'], ['recovery', 'recovery-studio.webp'],
 ] as const;
 
 function localOnly() {
@@ -151,9 +151,11 @@ async function main() {
         const bytes = await readFile(resolve(imageDir, name));
         if (bytes.length > 5 * 1024 * 1024) throw new Error(`Gambar ${name} melebihi 5 MB`);
         const id = randomUUID();
+        const isWebp = /\.webp$/i.test(name);
         const isJpeg = /\.jpe?g$/i.test(name);
-        const filename = `${id}.${isJpeg ? 'jpg' : 'png'}`;
-        const mimeType = isJpeg ? 'image/jpeg' : 'image/png';
+        const extension = isWebp ? 'webp' : isJpeg ? 'jpg' : 'png';
+        const filename = `${id}.${extension}`;
+        const mimeType = isWebp ? 'image/webp' : isJpeg ? 'image/jpeg' : 'image/png';
         const destination = resolve(uploadDir, filename);
         await copyFile(resolve(imageDir, name), destination);
         createdFiles.push(destination);

@@ -257,7 +257,7 @@
 }
 .admin-account-filters {
   display: grid;
-  grid-template-columns: minmax(240px, 1.4fr) minmax(180px, 0.8fr) auto;
+  grid-template-columns: minmax(200px, 1.3fr) minmax(140px, 0.75fr) minmax(175px, 0.9fr) auto;
   align-items: end;
   gap: 14px;
   flex: 1;

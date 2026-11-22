@@ -7,6 +7,7 @@ import {
   encryptPayoutAccount,
   extractLast4,
   isEncryptedPayoutAccount,
+  isPayoutEncryptionConfigured,
   maskAccountNumber,
 } from '../src/finance/payout-crypto';
 import { AdminWithdrawalController, CustomerWithdrawalController } from '../src/finance/withdrawals';
@@ -90,6 +91,7 @@ test('payout-crypto menolak pemakaian kunci yang sama dengan Midtrans atau Healt
       HEALTH_DATA_KEYS: '',
     },
     () => {
+      assert.equal(isPayoutEncryptionConfigured(), false);
       assert.throws(() => encryptPayoutAccount('1234567890', 'cust-1'), /belum tersedia/);
     },
   );
@@ -102,6 +104,7 @@ test('payout-crypto menolak pemakaian kunci yang sama dengan Midtrans atau Healt
       HEALTH_DATA_KEYS: JSON.stringify({ 'health-v1': sharedKey }),
     },
     () => {
+      assert.equal(isPayoutEncryptionConfigured(), false);
       assert.throws(() => encryptPayoutAccount('1234567890', 'cust-1'), /belum tersedia/);
     },
   );
@@ -114,6 +117,7 @@ test('payout-crypto menolak pemakaian kunci yang sama dengan Midtrans atau Healt
       HEALTH_DATA_KEYS: '',
     },
     () => {
+      assert.equal(isPayoutEncryptionConfigured(), true);
       const enc = encryptPayoutAccount('9876543210', 'cust-2');
       assert.equal(decryptPayoutAccount(enc, 'cust-2'), '9876543210');
     },

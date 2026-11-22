@@ -141,6 +141,16 @@ em {
   background: #e2e8f0;
   border-color: var(--color-border-strong);
 }
+.legal-contact-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+  height: auto;
+  padding-block: 10px;
+  text-align: left;
+  justify-content: flex-start;
+}
 .full-width {
   width: 100%;
 }

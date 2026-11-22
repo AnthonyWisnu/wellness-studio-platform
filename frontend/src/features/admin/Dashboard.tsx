@@ -91,14 +91,26 @@ export function AdminDashboard({
   const [policy, setPolicy] = useState<Policy | null>(null)
   const [summary, setSummary] = useState<AdminDashboardSummary | null>(null)
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null)
-  const [gatewayForm, setGatewayForm] = useState({ merchantId: '', clientKey: '', serverKey: '' })
+  const [gatewayForm, setGatewayForm] = useState({
+    merchantId: '',
+    clientKey: '',
+    serverKey: '',
+    signatureKey: '',
+  })
   const loadAdmin = useCallback(async () => {
     try {
       const canPolicy =
         actor?.role === 'superadmin' || actor?.permissions?.includes('studio_policy')
+      const canSummary =
+        actor?.role === 'superadmin' ||
+        ['classes_schedule', 'front_desk', 'lockers'].some((perm) =>
+          actor?.permissions?.includes(perm),
+        )
       const [nextPolicy, nextSummary] = await Promise.all([
         canPolicy ? api<Policy>('/admin/policies').catch(() => null) : Promise.resolve(null),
-        api<AdminDashboardSummary>('/admin/dashboard-summary').catch(() => null),
+        canSummary
+          ? api<AdminDashboardSummary>('/admin/dashboard-summary').catch(() => null)
+          : Promise.resolve(null),
       ])
       if (nextPolicy) setPolicy(nextPolicy)
       if (nextSummary) setSummary(nextSummary)
@@ -155,10 +167,20 @@ export function AdminDashboard({
     event.preventDefault()
     setBusy(true)
     try {
-      await api('/admin/payment-settings', { method: 'PUT', body: gatewayForm })
-      setGatewayForm({ merchantId: '', clientKey: '', serverKey: '' })
+      await api('/admin/payment-settings', {
+        method: 'PUT',
+        body: {
+          merchantId: gatewayForm.merchantId.trim(),
+          clientKey: gatewayForm.clientKey.trim(),
+          serverKey: gatewayForm.serverKey.trim(),
+          ...(gatewayForm.signatureKey.trim()
+            ? { signatureKey: gatewayForm.signatureKey.trim() }
+            : {}),
+        },
+      })
+      setGatewayForm({ merchantId: '', clientKey: '', serverKey: '', signatureKey: '' })
       setPaymentSettings(await api<PaymentSettings>('/admin/payment-settings'))
-      show('Kredensial Midtrans tersimpan aman di backend.')
+      show('Kredensial Midtrans tersimpan terenkripsi di backend.')
     } catch (error) {
       show(errorMessage(error))
     } finally {

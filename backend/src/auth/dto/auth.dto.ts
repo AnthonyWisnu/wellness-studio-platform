@@ -122,4 +122,9 @@ export class AccountFilter extends SearchPageFilter {
   @IsOptional()
   @IsIn(['customer', 'coach', 'admin', 'finance', 'superadmin'])
   role?: string;
+
+  @ApiPropertyOptional({ enum: ALLOWED_STAFF_PERMISSIONS })
+  @IsOptional()
+  @IsIn(ALLOWED_STAFF_PERMISSIONS, { message: 'Kunci hak akses tidak valid atau tidak dikenal' })
+  permission?: string;
 }

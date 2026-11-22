@@ -2,6 +2,11 @@ import type { FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import type { AdminAccount } from '../../../shared/api'
 import { AdminDialog } from '../AdminDialog'
+import {
+  ALL_STAFF_PERMISSIONS,
+  STAFF_PERMISSION_PRESETS,
+  type PermissionPresetKey,
+} from './staff-permissions-config'
 import type { StaffDraft } from './useAdminAccounts'
 
 type Props = {
@@ -63,8 +68,9 @@ export function AccountDialogs({
       <AdminDialog
         open={staffOpen}
         title="Buat akun staf"
-        description="Sandi sementara dibuat acak dan hanya muncul setelah akun berhasil dibuat."
+        description="Sandi sementara dibuat acak dan hanya muncul setelah akun berhasil dibuat. Staf operasional maupun keuangan memakai peran Staf Admin dengan hak akses modul dinamis."
         onClose={onCloseStaff}
+        wide={superadmin && staff.role === 'admin'}
       >
         <form className="live-form admin-dialog-form" onSubmit={onCreateStaff}>
           <label>
@@ -99,6 +105,55 @@ export function AccountDialogs({
               {superadmin && <option value="superadmin">Superadmin</option>}
             </select>
           </label>
+          {superadmin && staff.role === 'admin' && (
+            <div style={{ display: 'grid', gap: '10px', marginTop: '4px' }}>
+              <div className="preset-bar">
+                <span className="preset-label">Preset Divisi Staf:</span>
+                {(Object.keys(STAFF_PERMISSION_PRESETS) as PermissionPresetKey[]).map((presetKey) => {
+                  const preset = STAFF_PERMISSION_PRESETS[presetKey]
+                  const active =
+                    staff.permissions.length === preset.keys.length &&
+                    preset.keys.every((k) => staff.permissions.includes(k))
+                  return (
+                    <button
+                      key={presetKey}
+                      type="button"
+                      className={`chip-button ${active ? 'chip-primary' : ''}`}
+                      onClick={() => setStaff({ ...staff, permissions: [...preset.keys] })}
+                    >
+                      {preset.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="permissions-grid" style={{ marginBottom: '4px' }}>
+                {ALL_STAFF_PERMISSIONS.map((perm) => {
+                  const checked = staff.permissions.includes(perm.key)
+                  return (
+                    <label key={perm.key} className={`permission-toggle-item${checked ? ' is-active' : ''}`}>
+                      <input
+                        className="permission-checkbox"
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setStaff({
+                            ...staff,
+                            permissions: checked
+                              ? staff.permissions.filter((k) => k !== perm.key)
+                              : [...staff.permissions, perm.key],
+                          })
+                        }
+                      />
+                      <div className="perm-info">
+                        <strong>{perm.label}</strong>
+                        <small>{perm.desc}</small>
+                      </div>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           <button className="button button-create" disabled={busy}>
             <Plus size={15} /> Buat Staf
           </button>

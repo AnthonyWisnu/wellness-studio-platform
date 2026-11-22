@@ -4,6 +4,7 @@ import type { PanelProps } from './management-common'
 import { StaffPermissionsDialog } from './StaffPermissionsDialog'
 import { AccountDialogs } from './accounts/AccountDialogs'
 import { AccountRoleBadges } from './accounts/AccountRoleBadges'
+import { ALL_STAFF_PERMISSIONS } from './accounts/staff-permissions-config'
 import { useAdminAccounts } from './accounts/useAdminAccounts'
 
 export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor }) {
@@ -32,13 +33,36 @@ export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor
             Peran
             <select
               value={state.role}
-              onChange={(event) => { state.setRole(event.target.value); state.setPage(1) }}
+              onChange={(event) => {
+                const nextRole = event.target.value
+                state.setRole(nextRole)
+                if (nextRole && nextRole !== 'admin') state.setPermission('')
+                state.setPage(1)
+              }}
             >
               <option value="">Semua peran</option>
               <option value="superadmin">Superadmin</option>
               <option value="admin">Staf Admin</option>
               <option value="coach">Pelatih</option>
               <option value="customer">Pelanggan</option>
+            </select>
+          </label>
+          <label>
+            Hak akses staf
+            <select
+              value={state.permission}
+              disabled={Boolean(state.role && state.role !== 'admin')}
+              onChange={(event) => {
+                state.setPermission(event.target.value)
+                state.setPage(1)
+              }}
+            >
+              <option value="">Semua hak akses</option>
+              {ALL_STAFF_PERMISSIONS.map((perm) => (
+                <option key={perm.key} value={perm.key}>
+                  {perm.label}
+                </option>
+              ))}
             </select>
           </label>
           <button className="button button-outline">Cari akun</button>

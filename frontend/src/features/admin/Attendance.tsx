@@ -124,6 +124,7 @@ export function AdminAttendancePanel({
 
         {scanError && (
           <div
+            role="alert"
             style={{
               marginTop: '14px',
               padding: '12px 16px',
