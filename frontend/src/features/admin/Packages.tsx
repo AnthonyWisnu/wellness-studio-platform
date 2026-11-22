@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Check, Pencil, Plus } from 'lucide-react'
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api, type AdminPackageOption } from '../../shared/api'
+import { useConfirm } from '../../shared/confirm-context'
 import { money } from '../../shared/format'
 import { AdminDialog } from './AdminDialog'
 import { type PanelProps, errorMessage } from './management-common'
 import { PackageBenefits } from './PackageBenefits'
 
 export function AdminPackagesPanel({ show, onChanged }: PanelProps & { onChanged: () => void }) {
+  const confirm = useConfirm()
   const [rows, setRows] = useState<AdminPackageOption[]>([])
   const [editing, setEditing] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -46,6 +48,28 @@ export function AdminPackagesPanel({ show, onChanged }: PanelProps & { onChanged
       setBusy(false)
     }
   }
+  async function remove(row: AdminPackageOption) {
+    const ok = await confirm({
+      title: `Hapus paket ${row.duration_months} bulan?`,
+      description:
+        'Paket yang belum pernah dibeli pelanggan akan dihapus permanen. Jika sudah pernah dibeli, sembunyikan paket melalui tombol Ubah.',
+      confirmLabel: 'Hapus paket',
+      tone: 'danger',
+    })
+    if (!ok) return
+    setBusy(true)
+    try {
+      await api(`/admin/package-options/${row.id}`, { method: 'DELETE' })
+      await load()
+      onChanged()
+      show(`Paket ${row.duration_months} bulan berhasil dihapus.`)
+    } catch (error) {
+      show(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="admin-workspace">
       <div className="admin-workspace-head" style={{ justifyContent: 'flex-end', marginBottom: '10px' }}>
@@ -138,18 +162,32 @@ export function AdminPackagesPanel({ show, onChanged }: PanelProps & { onChanged
               <h3>{row.duration_months} bulan</h3>
               <p>{money(row.price_idr)}</p>
             </div>
-            <button
-              className="button button-outline"
-              onClick={() => {
-                setEditing(row.id)
-                setDialogOpen(true)
-                setDurationMonths(row.duration_months)
-                setPriceIdr(row.price_idr)
-                setActive(row.active)
-              }}
-            >
-              <Pencil size={14} /> Ubah
-            </button>
+            <div className="admin-package-actions">
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={busy}
+                onClick={() => {
+                  setEditing(row.id)
+                  setDialogOpen(true)
+                  setDurationMonths(row.duration_months)
+                  setPriceIdr(row.price_idr)
+                  setActive(row.active)
+                }}
+              >
+                <Pencil size={14} /> Ubah
+              </button>
+              <button
+                type="button"
+                className="button button-outline admin-class-icon-btn danger"
+                aria-label={`Hapus paket ${row.duration_months} bulan`}
+                title="Hapus paket"
+                disabled={busy}
+                onClick={() => void remove(row)}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
           </article>
         ))}
         {!rows.length && (

@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import type { AdminSession } from '../../../shared/api'
 import { formatDate, money } from '../../../shared/format'
 import { studioTime } from '../management-common'
@@ -9,9 +9,10 @@ type Props = {
   busy: boolean
   onEdit: (row: AdminSession) => void
   onCancel: (row: AdminSession) => void
+  onDelete: (row: AdminSession) => void
 }
 
-export function SessionsTable({ rows, timezone, busy, onEdit, onCancel }: Props) {
+export function SessionsTable({ rows, timezone, busy, onEdit, onCancel, onDelete }: Props) {
   if (!rows.length) {
     return (
       <div className="panel" style={{ border: 0 }}>
@@ -76,15 +77,33 @@ export function SessionsTable({ rows, timezone, busy, onEdit, onCancel }: Props)
               <div className="admin-session-actions-col">
                 {row.status === 'scheduled' ? (
                   <div className="admin-record-actions admin-record-actions-vertical">
-                    <button className="button button-outline" disabled={busy} onClick={() => onEdit(row)}>
+                    <button type="button" className="button button-outline" disabled={busy} onClick={() => onEdit(row)}>
                       <Pencil size={14} /> Ubah
                     </button>
-                    <button className="button button-danger" disabled={busy} onClick={() => onCancel(row)}>
+                    <button type="button" className="button button-danger" disabled={busy} onClick={() => onCancel(row)}>
                       Batalkan
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-outline admin-session-delete-btn"
+                      disabled={busy}
+                      onClick={() => onDelete(row)}
+                    >
+                      <Trash2 size={14} /> Hapus
                     </button>
                   </div>
                 ) : row.status === 'cancelled' ? (
-                  <span className="tag tag-red">Dibatalkan</span>
+                  <div className="admin-record-actions admin-record-actions-vertical">
+                    <span className="tag tag-red">Dibatalkan</span>
+                    <button
+                      type="button"
+                      className="button button-outline admin-session-delete-btn"
+                      disabled={busy}
+                      onClick={() => onDelete(row)}
+                    >
+                      <Trash2 size={14} /> Hapus
+                    </button>
+                  </div>
                 ) : (
                   <span className="admin-account-no-action">Sesi Selesai</span>
                 )}

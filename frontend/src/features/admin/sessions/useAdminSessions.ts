@@ -104,8 +104,32 @@ export function useAdminSessions(
     }
   }
 
+  async function remove(row: AdminSession) {
+    if (
+      !(await confirm({
+        title: 'Hapus sesi secara permanen?',
+        description: `${row.title} (${row.local_date.slice(0, 10)}) akan dihapus jika belum pernah memiliki riwayat booking atau kehadiran.`,
+        confirmLabel: 'Hapus sesi',
+        tone: 'danger',
+      }))
+    ) {
+      return
+    }
+    setBusy(true)
+    try {
+      await api(`/admin/sessions/${row.id}`, { method: 'DELETE' })
+      await load()
+      onChanged()
+      show('Sesi berhasil dihapus permanen.')
+    } catch (error) {
+      show(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return {
     today, date, setDate, rows, classes, coaches, editing, setEditing,
-    dialogOpen, setDialogOpen, form, setForm, busy, openCreate, edit, save, cancel,
+    dialogOpen, setDialogOpen, form, setForm, busy, openCreate, edit, save, cancel, remove,
   }
 }

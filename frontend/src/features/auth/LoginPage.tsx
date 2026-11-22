@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { StudioPicture } from '../../shared/components/StudioPicture'
 
 type LoginProps = {
@@ -25,8 +25,8 @@ export function LoginPage({ authMode, setAuthMode, busy, authenticate, go }: Log
         />
       </div>
       <div className="login-content">
-        <button className="back-link" onClick={() => go('/')}>
-          <ArrowRight size={16} /> Kembali ke beranda
+        <button type="button" className="back-link" onClick={() => go('/')}>
+          <ArrowLeft size={16} /> Kembali ke beranda
         </button>
         <h1>{authMode === 'login' ? 'Selamat Datang Kembali.' : 'Mulai Perjalanan Anda.'}</h1>
         <p>Masuk atau buat akun untuk mengelola jadwal dan paket membership.</p>
@@ -102,24 +102,27 @@ export function LoginPage({ authMode, setAuthMode, busy, authenticate, go }: Log
           </button>
         </form>
 
-        <button
-          className="live-switch"
-          onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
-        >
-          {authMode === 'login' ? 'Belum punya akun? Daftar di sini' : 'Sudah punya akun? Masuk'}
-        </button>
-
-        {authMode === 'login' && (
+        <div className="login-aux-links">
           <button
             type="button"
             className="live-switch"
-            onClick={() => go('/lupa-sandi')}
+            onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
           >
-            Lupa kata sandi? Atur ulang lewat email
+            {authMode === 'login' ? 'Belum punya akun? Daftar di sini' : 'Sudah punya akun? Masuk'}
           </button>
-        )}
 
-        <p className="live-note">
+          {authMode === 'login' && (
+            <button
+              type="button"
+              className="live-switch login-forgot-link"
+              onClick={() => go('/lupa-sandi')}
+            >
+              Lupa kata sandi? Atur ulang lewat email
+            </button>
+          )}
+        </div>
+
+        <p className="live-note login-help-note">
           Tidak dapat mengakses email Anda? Hubungi meja resepsionis studio untuk bantuan verifikasi reset kata sandi.
         </p>
       </div>

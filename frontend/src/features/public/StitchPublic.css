@@ -968,6 +968,10 @@
   margin-bottom: clamp(2.5rem, 4vw, 4rem);
 }
 
+.zeira-membership-compare-section .zeira-membership-compare {
+  margin-bottom: 0;
+}
+
 .zeira-compare-grid {
   display: grid;
   grid-template-columns: 1fr 1.15fr;

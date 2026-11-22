@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, MailCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MailCheck } from 'lucide-react'
 import { api } from '../../shared/api'
 import { errorMessage } from '../../shared/errors'
 import { StudioPicture } from '../../shared/components/StudioPicture'
@@ -46,7 +46,7 @@ export function ForgotPasswordPage({
       </div>
       <div className="login-content">
         <button className="back-link" type="button" onClick={() => go('/masuk')}>
-          <ArrowRight size={16} /> Kembali ke halaman masuk
+          <ArrowLeft size={16} /> Kembali ke halaman masuk
         </button>
         <h1>Atur Ulang Kata Sandi</h1>
         <p>Masukkan alamat email akun Anda untuk menerima tautan pengaturan ulang kata sandi.</p>

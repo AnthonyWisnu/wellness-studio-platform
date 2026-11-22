@@ -1,8 +1,9 @@
-import { useState, type ChangeEvent } from 'react'
-import { ImagePlus, Trash2 } from 'lucide-react'
+import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { ImagePlus, Trash2, UploadCloud } from 'lucide-react'
 import { api, type MediaAsset, type SiteDocument } from '../../../shared/api'
 import { errorMessage } from '../../../shared/errors'
 import { useConfirm } from '../../../shared/confirm-context'
+import { uploadCmsImage } from './media-upload'
 
 type Props = {
   media: MediaAsset[]
@@ -10,68 +11,64 @@ type Props = {
   document: SiteDocument
   show: (message: string) => void
 }
-const MAX_CMS_IMAGE_DIMENSION = 1600
-const OPTIMIZE_SIZE_THRESHOLD_BYTES = 350 * 1024
-
-/** Memperkecil dimensi gambar beresolusi terlalu besar dan mengonversinya ke WebP sebelum diunggah ke CMS. */
-async function optimizeImageForCms(file: File): Promise<File> {
-  if (file.size <= OPTIMIZE_SIZE_THRESHOLD_BYTES) return file
-  const bitmapUrl = URL.createObjectURL(file)
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image()
-      el.onload = () => resolve(el)
-      el.onerror = () => reject(new Error('Gagal membaca dimensi gambar'))
-      el.src = bitmapUrl
-    })
-    const scale = Math.min(1, MAX_CMS_IMAGE_DIMENSION / Math.max(img.naturalWidth, img.naturalHeight))
-    if (scale === 1 && file.type === 'image/webp') return file
-    const canvas = window.document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
-    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return file
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/webp', 0.84),
-    )
-    if (!blob || blob.size >= file.size) return file
-    const baseName = file.name.replace(/\.[^.]+$/, '') || 'media'
-    return new File([blob], `${baseName}.webp`, { type: 'image/webp' })
-  } catch {
-    return file
-  } finally {
-    URL.revokeObjectURL(bitmapUrl)
-  }
-}
 
 export function MediaManager({ media, setMedia, document, show }: Props) {
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
-  async function upload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (!file) return
+  const [dragging, setDragging] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  async function processFiles(files: File[]) {
+    if (!files.length) return
     setBusy(true)
+    const uploaded: MediaAsset[] = []
     try {
-      const prepared = await optimizeImageForCms(file)
-      const form = new FormData()
-      form.append('file', prepared)
-      const asset = await api<MediaAsset>('/admin/media', { method: 'POST', body: form })
-      setMedia([asset, ...media])
-      show('Gambar diunggah. Pilih pemakaiannya dalam draf.')
+      for (const file of files) {
+        const asset = await uploadCmsImage(file)
+        uploaded.push(asset)
+      }
+      if (uploaded.length) {
+        setMedia([...uploaded, ...media])
+        show(
+          uploaded.length === 1
+            ? `Foto "${uploaded[0].filename}" berhasil diunggah ke pustaka.`
+            : `${uploaded.length} foto berhasil diunggah ke pustaka.`,
+        )
+      }
     } catch (error) {
+      if (uploaded.length) setMedia([...uploaded, ...media])
       show(errorMessage(error))
     } finally {
       setBusy(false)
-      event.target.value = ''
     }
   }
+
+  async function handleFileInput(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    await processFiles(files)
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setDragging(false)
+    if (busy) return
+    const files = Array.from(event.dataTransfer.files).filter((file) =>
+      ['image/jpeg', 'image/png', 'image/webp'].includes(file.type),
+    )
+    if (!files.length) {
+      show('Gunakan berkas gambar berformat JPG, PNG, atau WebP.')
+      return
+    }
+    void processFiles(files)
+  }
+
   async function remove(asset: MediaAsset) {
     if (
       !(await confirm({
-        title: 'Hapus gambar?',
-        description: `${asset.filename} akan dihapus dari pustaka media.`,
-        confirmLabel: 'Hapus gambar',
+        title: 'Hapus foto dari pustaka?',
+        description: `${asset.filename} akan dihapus permanen dari pustaka media studio.`,
+        confirmLabel: 'Hapus foto',
         tone: 'danger',
       }))
     )
@@ -80,13 +77,14 @@ export function MediaManager({ media, setMedia, document, show }: Props) {
     try {
       await api(`/admin/media/${asset.id}`, { method: 'DELETE' })
       setMedia(media.filter((item) => item.id !== asset.id))
-      show('Gambar dihapus.')
+      show('Foto berhasil dihapus.')
     } catch (error) {
       show(errorMessage(error))
     } finally {
       setBusy(false)
     }
   }
+
   const selected = new Set([
     document.profile.logoMediaId,
     document.profile.heroMediaId,
@@ -95,43 +93,82 @@ export function MediaManager({ media, setMedia, document, show }: Props) {
       sections.flatMap((section) => section.items.map((item) => item.mediaId)),
     ),
   ])
+
   return (
-    <section className="panel live-form">
-      <h3>Pustaka gambar</h3>
-      <p>
-        JPG, PNG, atau WebP maksimal 5 MB. Gambar yang dipakai draf atau situs terbit tidak dapat
-        dihapus.
-      </p>
-      <label className="studio-upload-label">
-        <ImagePlus size={18} /> Pilih gambar
+    <section className="panel live-form site-card-block">
+      <div className="site-block-heading">
+        <h3>Pustaka Foto Studio</h3>
+        <p>
+          Format JPG, PNG, atau WebP maksimal 5 MB per berkas. Gambar berukuran besar otomatis dioptimalkan ke WebP agar halaman publik tetap cepat.
+        </p>
+      </div>
+
+      <div
+        className={`site-upload-dropzone${dragging ? ' is-dragging' : ''}`}
+        onDragOver={(event) => {
+          event.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={handleDrop}
+      >
+        <UploadCloud size={26} aria-hidden="true" />
+        <strong>{busy ? 'Mengoptimalkan dan mengunggah foto...' : 'Tarik foto ke sini atau klik tombol untuk memilih'}</strong>
+        <span>Mendukung unggah beberapa foto sekaligus (JPG, PNG, WebP)</span>
+        <button
+          type="button"
+          className="button button-create"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+        >
+          <ImagePlus size={16} /> Pilih gambar
+        </button>
         <input
+          ref={inputRef}
           type="file"
+          multiple
           accept="image/jpeg,image/png,image/webp"
           disabled={busy}
-          onChange={(event) => void upload(event)}
+          style={{ display: 'none' }}
+          onChange={(event) => void handleFileInput(event)}
         />
-      </label>
-      <div className="site-media-list">
-        {media.map((asset) => (
-          <div className="site-media-item" key={asset.id}>
-            <img src={asset.url} alt="" />
-            <span>
-              {asset.filename}
-              <small>
-                {asset.used || selected.has(asset.id) ? 'Digunakan' : 'Belum digunakan'}
-              </small>
-            </span>
-            <button
-              type="button"
-              aria-label={`Hapus ${asset.filename}`}
-              disabled={busy || asset.used || selected.has(asset.id)}
-              onClick={() => void remove(asset)}
-            >
-              <Trash2 size={16} />
-            </button>
-          </div>
-        ))}
       </div>
+
+      {media.length === 0 ? (
+        <div className="site-empty-box">Belum ada foto di pustaka media studio.</div>
+      ) : (
+        <div className="site-media-grid">
+          {media.map((asset) => {
+            const inUse = asset.used || selected.has(asset.id)
+            return (
+              <div className="site-media-card" key={asset.id}>
+                <div className="site-media-card-thumb">
+                  <img src={asset.url} alt={asset.filename} loading="lazy" />
+                  <span className={`site-media-status ${inUse ? 'is-used' : 'is-free'}`}>
+                    {inUse ? 'Dipakai di situs' : 'Belum dipakai'}
+                  </span>
+                </div>
+                <div className="site-media-card-foot">
+                  <div className="site-media-card-info">
+                    <strong title={asset.filename}>{asset.filename}</strong>
+                    <small>{Math.max(1, Math.round(asset.byteSize / 1024))} KB</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="site-icon-mini is-danger"
+                    aria-label={`Hapus ${asset.filename}`}
+                    title={inUse ? 'Lepas gambar dari draf & situs sebelum menghapus' : `Hapus ${asset.filename}`}
+                    disabled={busy || inUse}
+                    onClick={() => void remove(asset)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

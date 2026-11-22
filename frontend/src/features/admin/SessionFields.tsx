@@ -33,11 +33,14 @@ export function SessionFields({
             }}
           >
             <option value="">Pilih kelas</option>
-            {classes.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.title} · {levelLabel[row.level]}
-              </option>
-            ))}
+            {classes
+              .filter((row) => row.active !== false || row.id === form.classTypeId)
+              .map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.title} · {levelLabel[row.level]}
+                  {row.active === false ? ' (Nonaktif)' : ''}
+                </option>
+              ))}
           </select>
         </label>
         <label>

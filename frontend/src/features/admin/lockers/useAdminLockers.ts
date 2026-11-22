@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type AdminLockers, type BatchLockerResult, type EligibleMember } from '../../../shared/api'
+import { api, type AdminLocker, type AdminLockers, type BatchLockerResult, type EligibleMember } from '../../../shared/api'
 import { useConfirm } from '../../../shared/confirm-context'
 import { errorMessage } from '../../../shared/errors'
 
@@ -10,6 +10,7 @@ export function useAdminLockers(show: (message: string) => void) {
   const [data, setData] = useState<AdminLockers | null>(null)
   const [members, setMembers] = useState<EligibleMember[]>([])
   const [selectedLocker, setSelectedLocker] = useState<string | null>(null)
+  const [editingLocker, setEditingLocker] = useState<AdminLocker | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [filterTab, setFilterTab] = useState<LockerFilterTab>('all')
@@ -53,6 +54,47 @@ export function useAdminLockers(show: (message: string) => void) {
       await load()
       const skippedMsg = res.skippedCodes.length ? ` (${res.skippedCodes.length} nomor dilewati karena sudah ada)` : ''
       show(`Berhasil membuat ${res.createdCount} unit loker baru${skippedMsg}.`)
+    } catch (error) {
+      show(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleUpdateCode(id: string, nextCode: string) {
+    setBusy(true)
+    try {
+      const updated = await api<{ code: string }>(`/admin/lockers/${id}`, {
+        method: 'PATCH',
+        body: { code: nextCode.trim().toUpperCase() },
+      })
+      setEditingLocker(null)
+      await load()
+      show(`Kode loker berhasil diubah menjadi ${updated.code}.`)
+    } catch (error) {
+      show(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleDelete(locker: AdminLocker) {
+    if (
+      !(await confirm({
+        title: `Hapus Loker ${locker.code}?`,
+        description:
+          'Loker yang belum pernah memiliki riwayat pemakaian akan dihapus permanen. Loker yang pernah digunakan dapat ditandai Perawatan sebagai gantinya.',
+        confirmLabel: 'Hapus loker',
+        tone: 'danger',
+      }))
+    ) {
+      return
+    }
+    setBusy(true)
+    try {
+      await api(`/admin/lockers/${locker.id}`, { method: 'DELETE' })
+      await load()
+      show(`Loker ${locker.code} berhasil dihapus.`)
     } catch (error) {
       show(errorMessage(error))
     } finally {
@@ -152,6 +194,8 @@ export function useAdminLockers(show: (message: string) => void) {
     members,
     selectedLocker,
     setSelectedLocker,
+    editingLocker,
+    setEditingLocker,
     targetLocker: lockersList.find((l) => l.id === selectedLocker),
     createOpen,
     setCreateOpen,
@@ -166,6 +210,8 @@ export function useAdminLockers(show: (message: string) => void) {
     loadMembers,
     handleCreateSingle,
     handleCreateBatch,
+    handleUpdateCode,
+    handleDelete,
     handleToggleStatus,
     handleAssign,
     handleRelease,

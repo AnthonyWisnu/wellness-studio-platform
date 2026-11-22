@@ -5,6 +5,7 @@ import { CancellationsService } from '../../booking/cancellations';
 import {
   AdminSessionFilter,
   ClassTypeDto,
+  ClassTypeStatusDto,
   PackageChangeDto,
   PackageDto,
   PolicyDto,
@@ -56,6 +57,18 @@ export class AdminController {
     return this.catalog.changeClassType(id, body);
   }
 
+  @Patch('class-types/:id/status')
+  setClassTypeStatus(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: ClassTypeStatusDto) {
+    assertPermission(req, 'classes_schedule');
+    return this.catalog.setClassTypeStatus(id, body);
+  }
+
+  @Delete('class-types/:id')
+  deleteClassType(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    assertPermission(req, 'classes_schedule');
+    return this.catalog.deleteClassType(id);
+  }
+
   @Get('package-options')
   packages(@Req() req: AuthRequest) {
     assertAnyPermission(req, 'classes_schedule', 'studio_content');
@@ -72,6 +85,12 @@ export class AdminController {
   changePackage(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: PackageChangeDto) {
     assertPermission(req, 'classes_schedule');
     return this.catalog.changePackage(id, body);
+  }
+
+  @Delete('package-options/:id')
+  deletePackage(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    assertPermission(req, 'classes_schedule');
+    return this.catalog.deletePackage(id);
   }
 
   @Get('sessions')
@@ -102,6 +121,12 @@ export class AdminController {
   changeSession(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: SessionDto) {
     assertPermission(req, 'classes_schedule');
     return this.catalog.changeSession(id, body);
+  }
+
+  @Delete('sessions/:id')
+  deleteSession(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    assertPermission(req, 'classes_schedule');
+    return this.catalog.deleteSession(id);
   }
 
   @Post('sessions/:id/cancel')

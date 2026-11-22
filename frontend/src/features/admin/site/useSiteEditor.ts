@@ -44,6 +44,10 @@ export function useSiteEditor(show: (message: string) => void, onChanged: () => 
     void load().catch((error) => show(errorMessage(error)))
   }, [load, show])
 
+  function appendMedia(asset: MediaAsset) {
+    setMedia((current) => [asset, ...current.filter((item) => item.id !== asset.id)])
+  }
+
   function change(update: (document: SiteDocument) => void) {
     setDraft((current) => {
       if (!current) return current
@@ -75,14 +79,15 @@ export function useSiteEditor(show: (message: string) => void, onChanged: () => 
   function moveSection(index: number, offset: number) {
     change((doc) => {
       const sections = doc.pages[page]
+      const target = index + offset
+      if (target < 0 || target >= sections.length) return
       const [item] = sections.splice(index, 1)
-      sections.splice(index + offset, 0, item)
+      sections.splice(target, 0, item)
     })
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!draft) return
+  async function saveDraftOnly(): Promise<SiteDraft | null> {
+    if (!draft) return null
     setBusy(true)
     try {
       const result = await api<SiteDraft>('/admin/site', {
@@ -91,8 +96,55 @@ export function useSiteEditor(show: (message: string) => void, onChanged: () => 
       })
       setDraft(result)
       setDirty(false)
-      show('Draf tersimpan. Perubahan belum tampil untuk pengunjung.')
+      show('Draf tersimpan. Klik Pratinjau untuk melihat tampilan atau Terbitkan agar tayang ke publik.')
       setMedia(await api<MediaAsset[]>('/admin/media'))
+      return result
+    } catch (error) {
+      show(errorMessage(error))
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await saveDraftOnly()
+  }
+
+  async function publish() {
+    if (!draft) return
+    const hasUnpublished = dirty || draft.draftVersion !== draft.publishedVersion
+    if (!hasUnpublished) return
+
+    const ok = await confirm({
+      title: dirty ? 'Simpan dan terbitkan situs sekarang?' : 'Terbitkan seluruh draf situs?',
+      description:
+        'Semua perubahan pada identitas studio, halaman publik, kontak, dan galeri akan langsung terlihat oleh pengunjung situs.',
+      confirmLabel: dirty ? 'Simpan & Terbitkan' : 'Terbitkan situs',
+    })
+    if (!ok) return
+
+    setBusy(true)
+    try {
+      let currentDraft = draft
+      if (dirty) {
+        currentDraft = await api<SiteDraft>('/admin/site', {
+          method: 'PUT',
+          body: { expectedVersion: draft.draftVersion, document: draft.document },
+        })
+        setDraft(currentDraft)
+        setDirty(false)
+      }
+      const published = await api<SiteDraft>('/admin/site/publish', {
+        method: 'POST',
+        body: { expectedVersion: currentDraft.draftVersion },
+      })
+      setDraft(published)
+      setDirty(false)
+      setMedia(await api<MediaAsset[]>('/admin/media'))
+      onChanged()
+      show('Perubahan berhasil disimpan dan langsung tayang di situs publik.')
     } catch (error) {
       show(errorMessage(error))
     } finally {
@@ -100,26 +152,19 @@ export function useSiteEditor(show: (message: string) => void, onChanged: () => 
     }
   }
 
-  async function publish() {
-    if (!draft || dirty) return
-    if (
-      !(await confirm({
-        title: 'Terbitkan seluruh situs?',
-        description: 'Semua isi draf akan terlihat oleh pengunjung setelah diterbitkan.',
-        confirmLabel: 'Terbitkan situs',
-      }))
-    ) {
-      return
-    }
+  async function discardChanges() {
+    if (!dirty) return
+    const ok = await confirm({
+      title: 'Batalkan perubahan yang belum disimpan?',
+      description: 'Seluruh isian yang baru diubah akan dikembalikan ke versi draf terakhir yang tersimpan.',
+      confirmLabel: 'Batalkan perubahan',
+      tone: 'danger',
+    })
+    if (!ok) return
     setBusy(true)
     try {
-      const result = await api<SiteDraft>('/admin/site/publish', {
-        method: 'POST',
-        body: { expectedVersion: draft.draftVersion },
-      })
-      setDraft(result)
-      onChanged()
-      show('Versi situs terbaru sudah terbit.')
+      await load()
+      show('Perubahan yang belum disimpan telah dibatalkan.')
     } catch (error) {
       show(errorMessage(error))
     } finally {
@@ -145,6 +190,7 @@ export function useSiteEditor(show: (message: string) => void, onChanged: () => 
     draft,
     media,
     setMedia,
+    appendMedia,
     classes,
     packages,
     tab,
@@ -160,6 +206,8 @@ export function useSiteEditor(show: (message: string) => void, onChanged: () => 
     changeSection,
     moveSection,
     save,
+    saveDraftOnly,
     publish,
+    discardChanges,
   }
 }

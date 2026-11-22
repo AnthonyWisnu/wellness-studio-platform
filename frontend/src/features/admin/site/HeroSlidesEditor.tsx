@@ -1,13 +1,17 @@
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import type { MediaAsset, SiteItem, SiteSection } from '../../../shared/api'
+import { SiteMediaPicker } from './SiteMediaPicker'
 
 type Props = {
   section: SiteSection
   media: MediaAsset[]
   onUpdateItem: (index: number, key: keyof SiteItem, value: string | null) => void
   onChangeItems: (items: SiteItem[]) => void
+  onUploadedMedia: (asset: MediaAsset) => void
+  show: (message: string) => void
 }
 
-export function HeroSlidesEditor({ section, media, onUpdateItem, onChangeItems }: Props) {
+export function HeroSlidesEditor({ section, media, onUpdateItem, onChangeItems, onUploadedMedia, show }: Props) {
   function swap(a: number, b: number) {
     const next = [...section.items]
     const temp = next[a]
@@ -17,35 +21,46 @@ export function HeroSlidesEditor({ section, media, onUpdateItem, onChangeItems }
   }
 
   return (
-    <fieldset style={{ marginTop: '1.25rem' }}>
-      <legend>Slide Banner Carousel (Dinamis)</legend>
-      <p style={{ margin: '4px 0 12px', fontSize: '0.85rem', color: 'var(--text-muted, #71717a)' }}>
-        Tambahkan slide banner agar beranda menampilkan teks, foto, dan tombol Call-To-Action yang berbeda di setiap slide. Jika kosong, beranda akan memutar foto galeri studio dengan teks judul default di atas.
+    <fieldset>
+      <legend>Slide Banner Carousel ({section.items.length}/8)</legend>
+      <p>
+        Tambahkan slide jika ingin menampilkan beberapa foto latar dengan teks dan tombol berbeda di beranda. Jika dikosongkan, beranda otomatis memutar foto galeri studio.
       </p>
       {section.items.map((slide, index) => (
         <div className="site-item" key={index}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <strong>Slide {index + 1}</strong>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              {index > 0 && (
-                <button type="button" className="button button-text" title="Geser ke atas" onClick={() => swap(index - 1, index)}>
-                  ↑ Geser Atas
-                </button>
-              )}
-              {index < section.items.length - 1 && (
-                <button type="button" className="button button-text" title="Geser ke bawah" onClick={() => swap(index + 1, index)}>
-                  ↓ Geser Bawah
-                </button>
-              )}
+          <div className="site-item-head">
+            <strong>Slide #{index + 1}</strong>
+            <div className="site-item-head-actions">
               <button
-                className="button button-text live-danger"
+                type="button"
+                className="button button-text site-move-btn"
+                aria-label={`Geser Slide ${index + 1} ke atas`}
+                title="Geser ke atas"
+                disabled={index === 0}
+                onClick={() => swap(index - 1, index)}
+              >
+                <ArrowUp size={14} />
+              </button>
+              <button
+                type="button"
+                className="button button-text site-move-btn"
+                aria-label={`Geser Slide ${index + 1} ke bawah`}
+                title="Geser ke bawah"
+                disabled={index === section.items.length - 1}
+                onClick={() => swap(index + 1, index)}
+              >
+                <ArrowDown size={14} />
+              </button>
+              <button
+                className="button button-danger"
                 type="button"
                 onClick={() => onChangeItems(section.items.filter((_, at) => at !== index))}
               >
-                Hapus Slide
+                <Trash2 size={14} /> Hapus
               </button>
             </div>
           </div>
+
           <label>
             Judul Slide
             <input
@@ -56,7 +71,7 @@ export function HeroSlidesEditor({ section, media, onUpdateItem, onChangeItems }
             />
           </label>
           <label>
-            Deskripsi / Subtitle Slide
+            Deskripsi / Subjudul Slide
             <textarea
               rows={2}
               maxLength={1000}
@@ -67,7 +82,7 @@ export function HeroSlidesEditor({ section, media, onUpdateItem, onChangeItems }
           </label>
           <div className="live-form-grid">
             <label>
-              Teks Tombol (CTA)
+              Teks Tombol
               <input
                 maxLength={80}
                 placeholder="Contoh: Jelajahi Kelas"
@@ -89,20 +104,15 @@ export function HeroSlidesEditor({ section, media, onUpdateItem, onChangeItems }
               </select>
             </label>
           </div>
-          <label>
-            Foto Latar Slide
-            <select
-              value={slide.mediaId ?? ''}
-              onChange={(event) => onUpdateItem(index, 'mediaId', event.target.value || null)}
-            >
-              <option value="">Default (Foto Utama Studio)</option>
-              {media.map((asset) => (
-                <option value={asset.id} key={asset.id}>
-                  {asset.filename}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SiteMediaPicker
+            label="Foto Latar Slide"
+            value={slide.mediaId}
+            media={media}
+            onChange={(id) => onUpdateItem(index, 'mediaId', id)}
+            onUploaded={onUploadedMedia}
+            show={show}
+            emptyLabel="Menggunakan Foto Utama bawaan"
+          />
         </div>
       ))}
       <button
@@ -122,7 +132,7 @@ export function HeroSlidesEditor({ section, media, onUpdateItem, onChangeItems }
           ])
         }
       >
-        + Tambah Slide Banner ({section.items.length}/8)
+        <Plus size={15} /> Tambah Slide Banner ({section.items.length}/8)
       </button>
     </fieldset>
   )

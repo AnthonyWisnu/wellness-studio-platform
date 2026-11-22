@@ -54,3 +54,30 @@ test('draf boleh memiliki blok kosong, tetapi judul manfaat terbit wajib terisi'
   benefits.items[0].title = 'Akses kelas';
   validatePublishedDocument(document);
 });
+
+test('blok perbandingan membership mendukung header dan poin kartu kiri serta kanan hingga 20 item', () => {
+  const document = initialSiteDocument(profile);
+  const benefits = document.pages.membership.find(section => section.type === 'features')!;
+  benefits.title = 'Pilih Ritme Latihan';
+  benefits.label = 'Lihat Jadwal';
+  benefits.link = '/jadwal';
+  benefits.items = [
+    { title: 'Kelas Satuan', body: 'Bayar per kedatangan', caption: 'single_header', mediaId: null },
+    { title: 'Membership Studio', body: 'Akses penuh semua level', caption: 'member_header', mediaId: null },
+    ...Array.from({ length: 8 }, (_, idx) => ({
+      title: `Poin Satuan ${idx + 1}`,
+      body: 'Penjelasan satuan',
+      caption: 'single',
+      mediaId: null,
+    })),
+    ...Array.from({ length: 10 }, (_, idx) => ({
+      title: `Manfaat Member ${idx + 1}`,
+      body: 'Penjelasan member',
+      caption: '',
+      mediaId: null,
+    })),
+  ];
+  const parsed = parseSiteDocument(document);
+  assert.equal(parsed.pages.membership.find(s => s.type === 'features')!.items.length, 20);
+  validatePublishedDocument(parsed);
+});

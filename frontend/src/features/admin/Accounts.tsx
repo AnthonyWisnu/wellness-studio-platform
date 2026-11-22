@@ -1,4 +1,4 @@
-import { Plus, RotateCcw, ShieldCheck, UserCheck, UserX } from 'lucide-react'
+import { Pencil, Plus, RotateCcw, ShieldCheck, UserCheck, UserX } from 'lucide-react'
 import type { Actor } from '../../shared/api'
 import type { PanelProps } from './management-common'
 import { StaffPermissionsDialog } from './StaffPermissionsDialog'
@@ -83,6 +83,7 @@ export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor
           <tbody>
             {state.rows.map((row) => {
               const isDisabled = Boolean(row.disabledAt)
+              const canEditProfile = superadmin
               const canEditPerms = superadmin && row.role === 'admin' && !isDisabled
               const canReset =
                 actor?.id !== row.id && !isDisabled && (superadmin || ['coach', 'customer'].includes(row.role))
@@ -105,8 +106,17 @@ export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor
                   </td>
                   <td className="admin-account-action-cell">
                     <div className="admin-account-actions">
-                      {canEditPerms || canReset || canToggleStatus ? (
+                      {canEditProfile || canEditPerms || canReset || canToggleStatus ? (
                         <>
+                          {canEditProfile && (
+                            <button
+                              type="button"
+                              className="button button-outline"
+                              onClick={() => state.openEditProfile(row)}
+                            >
+                              <Pencil size={14} /> Ubah
+                            </button>
+                          )}
                           {canEditPerms && (
                             <button
                               className="button button-outline admin-account-perm-btn"
@@ -178,6 +188,11 @@ export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor
         onResetPassword={(event) => void state.resetPassword(event)}
         credential={state.credential}
         onCloseCredential={() => state.setCredential(null)}
+        editTarget={state.editTarget}
+        editProfile={state.editProfile}
+        setEditProfile={state.setEditProfile}
+        onCloseEdit={() => state.setEditTarget(null)}
+        onSaveEdit={(event) => void state.saveAccountProfile(event)}
       />
 
       {state.permissionsTarget && (

@@ -20,6 +20,10 @@ export class ClassTypeDto {
   @ApiProperty({ example: 75000 })
   @IsInt() @Min(0) @Max(MAX_PRICE_IDR) defaultPriceIdr!: number;
 }
+export class ClassTypeStatusDto {
+  @ApiProperty({ example: true })
+  @IsBoolean() active!: boolean;
+}
 export class PolicyDto {
   @ApiProperty({ example: 7 })
   @IsInt() @Min(1) @Max(90) guestScheduleDays!: number;

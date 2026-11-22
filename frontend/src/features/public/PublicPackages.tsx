@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { ArrowRight, Check } from 'lucide-react'
 import type { SiteSection } from '../../shared/api'
 import { levelName } from '../../shared/format'
 import { HomePackageSection } from './HomePackageSection'
 import { PackageTierCard } from './PackageTierCard'
+import { splitMembershipFeatureItems } from './membership-benefits-utils'
 import type { SiteBlockContext } from './public-types'
 
 export function PublicPackages({ section, ctx }: { section: SiteSection; ctx: SiteBlockContext }) {
@@ -17,7 +17,9 @@ export function PublicPackages({ section, ctx }: { section: SiteSection; ctx: Si
   const quota = ctx.packages?.monthlyClassQuota ?? 0
   const levels = ctx.packages?.accessLevels.map(levelName).join(', ') ?? ''
   const benefitsSection = ctx.site.pages.membership.find((entry) => entry.type === 'features')
-  const benefits = benefitsSection?.visible ? benefitsSection.items.filter((item) => item.title.trim()) : []
+  const benefits = benefitsSection?.visible
+    ? splitMembershipFeatureItems(benefitsSection.items).memberItems
+    : []
 
   const packageState =
     ctx.packagesStatus === 'loading' ? (
@@ -53,79 +55,6 @@ export function PublicPackages({ section, ctx }: { section: SiteSection; ctx: Si
 
   return (
     <section className="zeira-section shell zeira-membership-packages">
-      <div className="zeira-membership-compare">
-        <div className="zeira-section-heading">
-          <div>
-            <h2>Pilih Ritme Latihan</h2>
-          </div>
-        </div>
-        <div className="zeira-compare-grid">
-          <article className="zeira-compare-single">
-            <div className="saas-split-badge">
-              <span className="saas-split-segment seg-ink">PER SESI</span>
-              <span className="saas-split-segment seg-slate">REGULER</span>
-            </div>
-            <h3>Kelas Satuan</h3>
-            <p>Pesan kelas pemula sesuai jadwal dengan pembayaran fleksibel per kehadiran.</p>
-            <ul className="zeira-compare-benefits">
-              <li>
-                <Check size={16} />
-                <div>
-                  <h4>Akses Kelas Pemula</h4>
-                  <p>Ikuti sesi tingkat pemula sesuai jadwal studio yang tersedia.</p>
-                </div>
-              </li>
-              <li>
-                <Check size={16} />
-                <div>
-                  <h4>Visibilitas Jadwal {ctx.guestDays} Hari</h4>
-                  <p>Lihat dan pesan kelas tersedia hingga {ctx.guestDays} hari ke depan.</p>
-                </div>
-              </li>
-              <li>
-                <Check size={16} />
-                <div>
-                  <h4>Tanpa Komitmen Bulanan</h4>
-                  <p>Bayar langsung setiap kali sesi dipilih tanpa ikatan paket aktif.</p>
-                </div>
-              </li>
-            </ul>
-            <button className="zeira-btn zeira-btn-outline" onClick={() => ctx.go('/jadwal')}>
-              Lihat Jadwal <ArrowRight size={15} />
-            </button>
-          </article>
-
-          <article className="zeira-compare-member">
-            <div className="saas-split-badge">
-              <span className="saas-split-segment seg-ink">MEMBERSHIP</span>
-              <span className="saas-split-segment seg-blue">AKSES PENUH</span>
-            </div>
-            <h3>Membership Studio</h3>
-            {ctx.packagesStatus === 'ready' && ctx.packages && (
-              <p>{quota} jatah kelas per bulan kalender dengan akses tingkat {levels}.</p>
-            )}
-            <ul className="zeira-compare-benefits">
-              <li>
-                <Check size={16} />
-                <div>
-                  <h4>Visibilitas Jadwal {ctx.memberDays} Hari</h4>
-                  <p>Jangkauan booking lebih awal hingga {ctx.memberDays} hari ke depan sebelum kuota kelas penuh.</p>
-                </div>
-              </li>
-              {benefits.map((item, index) => (
-                <li key={`${item.title}-${index}`}>
-                  <Check size={16} />
-                  <div>
-                    <h4>{item.title}</h4>
-                    {item.body && <p>{item.body}</p>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </article>
-        </div>
-      </div>
-
       <div id="pilihan-paket" className="zeira-package-options zeira-pricing-showcase">
         <div className="zeira-pricing-header">
           <div>

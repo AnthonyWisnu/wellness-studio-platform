@@ -1,4 +1,4 @@
-import { Calendar, LockKeyhole, RefreshCw, Wrench } from 'lucide-react'
+import { Calendar, LockKeyhole, Pencil, RefreshCw, Trash2, Wrench } from 'lucide-react'
 import type { AdminLocker } from '../../../shared/api'
 import { formatDate } from '../../../shared/format'
 
@@ -9,6 +9,8 @@ type Props = {
   onAssign: (lockerId: string) => void
   onRelease: (lockerId: string, code: string) => void
   onToggleStatus: (lockerId: string, active: boolean) => void
+  onEdit: (locker: AdminLocker) => void
+  onDelete: (locker: AdminLocker) => void
 }
 
 export function LockerCard({
@@ -18,6 +20,8 @@ export function LockerCard({
   onAssign,
   onRelease,
   onToggleStatus,
+  onEdit,
+  onDelete,
 }: Props) {
   const isMaintenance = !locker.active
   const isAssigned = Boolean(locker.customerId)
@@ -53,6 +57,28 @@ export function LockerCard({
           {isAvailable && (
             <span className="saas-split-segment seg-green">Tersedia</span>
           )}
+        </div>
+        <div className="admin-locker-card-tools">
+          <button
+            type="button"
+            className="admin-locker-tool-btn"
+            aria-label={`Ubah kode loker ${locker.code}`}
+            title="Ubah kode loker"
+            disabled={busy}
+            onClick={() => onEdit(locker)}
+          >
+            <Pencil size={13} />
+          </button>
+          <button
+            type="button"
+            className="admin-locker-tool-btn danger"
+            aria-label={`Hapus loker ${locker.code}`}
+            title={isAssigned ? 'Lepas penetapan member sebelum menghapus' : 'Hapus loker'}
+            disabled={busy || isAssigned}
+            onClick={() => onDelete(locker)}
+          >
+            <Trash2 size={13} />
+          </button>
         </div>
       </div>
 

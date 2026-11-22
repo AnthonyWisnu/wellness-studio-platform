@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { trapFocusInContainer } from '../../shared/useAccessibleModal'
+import { lockBodyScroll, trapFocusInContainer } from '../../shared/useAccessibleModal'
 
 export function AdminDialog({
   open,
@@ -24,13 +24,19 @@ export function AdminDialog({
   useEffect(() => {
     const element = dialog.current
     if (!element) return
-    if (open && !element.open) {
-      previousFocus.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null
-      element.showModal()
-    }
-    if (!open && element.open) {
+    let releaseScrollLock: (() => void) | undefined
+    if (open) {
+      releaseScrollLock = lockBodyScroll()
+      if (!element.open) {
+        previousFocus.current =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null
+        element.showModal()
+      }
+    } else if (element.open) {
       element.close()
+    }
+    return () => {
+      releaseScrollLock?.()
     }
   }, [open])
 
@@ -63,7 +69,7 @@ export function AdminDialog({
           <X size={19} />
         </button>
       </div>
-      {children}
+      <div className="admin-dialog-body">{children}</div>
     </dialog>
   )
 }

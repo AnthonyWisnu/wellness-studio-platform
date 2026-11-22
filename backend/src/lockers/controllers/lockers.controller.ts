@@ -53,6 +53,22 @@ export class AdminLockersController {
     return this.lockers.createBatch(body);
   }
 
+  @Patch(':id')
+  updateCode(
+    @Req() req: AuthRequest,
+    @Param('id', ParseUUIDPipe) lockerId: string,
+    @Body() body: LockerDto,
+  ) {
+    assertPermission(req, 'lockers');
+    return this.lockers.updateCode(lockerId, body);
+  }
+
+  @Delete(':id')
+  remove(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) lockerId: string) {
+    assertPermission(req, 'lockers');
+    return this.lockers.deleteLocker(lockerId);
+  }
+
   @Patch(':id/status')
   updateStatus(
     @Req() req: AuthRequest,

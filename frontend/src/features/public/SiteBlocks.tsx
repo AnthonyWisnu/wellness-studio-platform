@@ -2,6 +2,7 @@ import type { SiteSection } from '../../shared/api'
 import { PublicHero } from './PublicHero'
 import { PublicSessions } from './PublicSessions'
 import { PublicPackages } from './PublicPackages'
+import { PublicMembershipBenefits } from './PublicMembershipBenefits'
 import {
   PublicContact,
   PublicCta,
@@ -20,13 +21,10 @@ export function SiteBlock({ section, ctx }: { section: SiteSection; ctx: SiteBlo
   if (section.type === 'sessions') return <PublicSessions section={section} ctx={ctx} />
   if (section.type === 'packages') return <PublicPackages section={section} ctx={ctx} />
   if (section.type === 'features') {
-    if (ctx.page === 'membership' || ctx.page === 'home') return null
+    if (ctx.page === 'membership') return <PublicMembershipBenefits section={section} ctx={ctx} />
     return <PublicFeatures section={section} />
   }
-  if (section.type === 'testimonials') {
-    if (ctx.page === 'home') return null
-    return <PublicTestimonials section={section} />
-  }
+  if (section.type === 'testimonials') return <PublicTestimonials section={section} />
   if (section.type === 'gallery') return <PublicGallery section={section} ctx={ctx} />
   if (section.type === 'faq') return <PublicFaq section={section} />
   if (section.type === 'cta') return <PublicCta section={section} ctx={ctx} />

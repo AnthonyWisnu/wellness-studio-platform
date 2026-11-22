@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { StudioSettingsService } from '../../shared/studio-settings.service';
@@ -6,6 +6,7 @@ import type { AuthRequest } from '../../shared/security';
 import type {
   AdminSessionFilter,
   ClassTypeDto,
+  ClassTypeStatusDto,
   PackageChangeDto,
   PackageDto,
   PolicyDto,
@@ -109,6 +110,33 @@ export class CatalogAdminService {
     });
   }
 
+  async setClassTypeStatus(id: string, b: ClassTypeStatusDto) {
+    const found = await this.db.query<{ id: string; active: boolean }>(
+      'UPDATE class_types SET active=$1, updated_at=now() WHERE id=$2 RETURNING id, active',
+      [b.active, id],
+    );
+    if (!found.rows[0]) throw new NotFoundException('Jenis kelas tidak ditemukan');
+    return found.rows[0];
+  }
+
+  async deleteClassType(id: string) {
+    return this.db.transaction(async (client) => {
+      const existing = await client.query('SELECT id FROM class_types WHERE id=$1 FOR UPDATE', [id]);
+      if (!existing.rows[0]) throw new NotFoundException('Jenis kelas tidak ditemukan');
+      const [sessions, rules] = await Promise.all([
+        client.query('SELECT 1 FROM class_sessions WHERE class_type_id=$1 LIMIT 1', [id]),
+        client.query('SELECT 1 FROM schedule_rules WHERE class_type_id=$1 LIMIT 1', [id]),
+      ]);
+      if (sessions.rowCount || rules.rowCount) {
+        throw new ConflictException(
+          'Jenis kelas sudah digunakan pada sesi atau jadwal berulang. Nonaktifkan jenis kelas agar riwayat tetap terjaga.',
+        );
+      }
+      await client.query('DELETE FROM class_types WHERE id=$1', [id]);
+      return { deleted: true, id };
+    });
+  }
+
   async listPackages() {
     return (await this.db.query('SELECT * FROM package_options ORDER BY duration_months')).rows;
   }
@@ -134,6 +162,21 @@ export class CatalogAdminService {
     );
     if (!found.rows[0]) throw new BadRequestException('Pilihan paket tidak ditemukan');
     return found.rows[0];
+  }
+
+  async deletePackage(id: string) {
+    return this.db.transaction(async (client) => {
+      const existing = await client.query('SELECT id FROM package_options WHERE id=$1 FOR UPDATE', [id]);
+      if (!existing.rows[0]) throw new NotFoundException('Pilihan paket tidak ditemukan');
+      const used = await client.query('SELECT 1 FROM package_purchases WHERE package_option_id=$1 LIMIT 1', [id]);
+      if (used.rowCount) {
+        throw new ConflictException(
+          'Paket sudah memiliki riwayat pembelian pelanggan. Sembunyikan paket melalui tombol Ubah agar data transaksi tetap utuh.',
+        );
+      }
+      await client.query('DELETE FROM package_options WHERE id=$1', [id]);
+      return { deleted: true, id };
+    });
   }
 
   async listSessions(filter: AdminSessionFilter) {
@@ -163,10 +206,10 @@ export class CatalogAdminService {
       `INSERT INTO class_sessions (class_type_id,coach_id,local_date,starts_at,ends_at,capacity,price_idr)
        SELECT t.id,u.id,$3::date,($3::date + $4::time) AT TIME ZONE st.timezone,(($3::date + $4::time) AT TIME ZONE st.timezone) + t.duration_minutes * interval '1 minute',$5,$6
        FROM class_types t JOIN app_users u ON u.id=$2 AND u.role='coach' AND u.disabled_at IS NULL CROSS JOIN studio st
-       WHERE t.id=$1 AND st.id=1 RETURNING id`,
+       WHERE t.id=$1 AND t.active=true AND st.id=1 RETURNING id`,
       [b.classTypeId, b.coachId, b.localDate, b.localStartTime, b.capacity, b.priceIdr],
     );
-    if (!result.rows[0]) throw new BadRequestException('Jenis kelas atau pelatih tidak valid');
+    if (!result.rows[0]) throw new BadRequestException('Jenis kelas (aktif) atau pelatih tidak valid');
     return result.rows[0];
   }
 
@@ -196,6 +239,30 @@ export class CatalogAdminService {
     });
   }
 
+  async deleteSession(id: string) {
+    return this.db.transaction(async (client) => {
+      const existing = await client.query<{ id: string; status: string }>(
+        'SELECT id, status FROM class_sessions WHERE id=$1 FOR UPDATE',
+        [id],
+      );
+      if (!existing.rows[0]) throw new NotFoundException('Sesi tidak ditemukan');
+      if (existing.rows[0].status === 'finished') {
+        throw new ConflictException('Sesi yang sudah selesai tidak dapat dihapus permanen');
+      }
+      const [booking, attendance] = await Promise.all([
+        client.query('SELECT 1 FROM bookings WHERE session_id=$1 LIMIT 1', [id]),
+        client.query('SELECT 1 FROM attendance WHERE session_id=$1 LIMIT 1', [id]),
+      ]);
+      if (booking.rowCount || attendance.rowCount) {
+        throw new ConflictException(
+          'Sesi memiliki riwayat booking atau kehadiran. Gunakan aksi Batalkan agar pengembalian dana/kuota dan audit tetap tercatat.',
+        );
+      }
+      await client.query('DELETE FROM class_sessions WHERE id=$1', [id]);
+      return { deleted: true, id };
+    });
+  }
+
   async listRules() {
     return (
       await this.db.query(
@@ -217,10 +284,10 @@ export class CatalogAdminService {
       const rule = await client.query<{ id: string }>(
         `INSERT INTO schedule_rules (class_type_id,coach_id,iso_weekday,local_start_time,starts_on,ends_on,capacity,price_idr)
          SELECT t.id,u.id,$3,$4::time,$5::date,$6::date,$7,$8
-         FROM class_types t JOIN app_users u ON u.id=$2 AND u.role='coach' AND u.disabled_at IS NULL WHERE t.id=$1 RETURNING id`,
+         FROM class_types t JOIN app_users u ON u.id=$2 AND u.role='coach' AND u.disabled_at IS NULL WHERE t.id=$1 AND t.active=true RETURNING id`,
         [b.classTypeId, b.coachId, b.isoWeekday, b.localStartTime, b.startsOn, b.endsOn, b.capacity, b.priceIdr],
       );
-      if (!rule.rows[0]) throw new BadRequestException('Jenis kelas atau pelatih tidak valid');
+      if (!rule.rows[0]) throw new BadRequestException('Jenis kelas (aktif) atau pelatih tidak valid');
       const sessions = await client.query(
         `INSERT INTO class_sessions (class_type_id,schedule_rule_id,coach_id,local_date,starts_at,ends_at,capacity,price_idr)
          SELECT r.class_type_id,r.id,r.coach_id,x.d::date,(x.d::date+r.local_start_time) AT TIME ZONE st.timezone,

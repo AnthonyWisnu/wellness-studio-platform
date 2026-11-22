@@ -58,7 +58,6 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
     <div
       className="wellness-ticket-overlay"
       onClick={onClose}
-      style={{ alignItems: 'flex-start', padding: '24px 12px', overflowY: 'auto' }}
     >
       <div
         ref={dialogRef}
@@ -66,45 +65,32 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-editor-title"
-        className="panel wellness-ticket-card"
+        className="panel wellness-ticket-card wellness-modal-shell"
         onClick={(e) => e.stopPropagation()}
         style={{
-          maxWidth: 'min(680px, 100%)',
+          maxWidth: 'min(700px, 100%)',
           width: '100%',
-          margin: '0 auto',
-          padding: '24px',
-          maxHeight: 'calc(100vh - 48px)',
-          overflowY: 'auto',
-          boxSizing: 'border-box',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px' }}>
-          <div>
-            <span className="eyebrow">{event ? 'UBAH EVENT' : 'BUAT EVENT BARU'}</span>
-            <h3 id="event-editor-title" style={{ margin: 0 }}>{event ? 'Edit Event Komunitas' : 'Penyelenggaraan Event Luar Studio'}</h3>
+        <div className="wellness-modal-head">
+          <div style={{ minWidth: 0 }}>
+            <h3 id="event-editor-title" style={{ margin: 0 }}>{event ? 'Edit Event Komunitas' : 'Buat Event Komunitas Baru'}</h3>
           </div>
           <button
             type="button"
-            className="button button-text"
+            className="button button-text wellness-modal-close"
             aria-label="Tutup dialog"
             onClick={onClose}
-            style={{
-              width: '44px',
-              height: '44px',
-              minWidth: '44px',
-              minHeight: '44px',
-              padding: 0,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="live-form">
+        <form
+          id="event-editor-form"
+          onSubmit={(e) => void handleSubmit(e)}
+          className="live-form wellness-modal-body"
+        >
           <label>
             Nama Event Acara
             <input required minLength={3} maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -164,12 +150,14 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
             startDate={startDate}
             endDate={endDate || startDate}
           />
-
-          <div style={{ display: 'flex', gap: '8px', marginTop: '16px', flexWrap: 'wrap' }}>
-            <button type="button" className="button button-outline" onClick={onClose} disabled={busy} style={{ flex: '1 1 160px', whiteSpace: 'normal' }}>Batal</button>
-            <button type="submit" className="button button-primary" disabled={busy} style={{ flex: '1 1 160px', whiteSpace: 'normal' }}>Simpan Event</button>
-          </div>
         </form>
+
+        <div className="wellness-modal-foot">
+          <button type="button" className="button button-outline" onClick={onClose} disabled={busy} style={{ flex: '1 1 160px', whiteSpace: 'normal' }}>Batal</button>
+          <button type="submit" form="event-editor-form" className="button button-primary" disabled={busy} style={{ flex: '1 1 160px', whiteSpace: 'normal' }}>
+            {busy ? 'Menyimpan...' : 'Simpan Event'}
+          </button>
+        </div>
       </div>
     </div>
   )

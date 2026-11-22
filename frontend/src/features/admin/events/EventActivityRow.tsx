@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Trash2, UserPlus } from 'lucide-react'
 import type { AdminClassType } from '../../../shared/api'
 import type { Coach } from '../management-common'
@@ -15,7 +16,7 @@ type Props = {
   onRemove: () => void
 }
 
-export function EventActivityRow({
+export const EventActivityRow = memo(function EventActivityRow({
   act,
   classTypes,
   coaches,
@@ -145,4 +146,4 @@ export function EventActivityRow({
       </div>
     </div>
   )
-}
+})

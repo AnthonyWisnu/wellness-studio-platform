@@ -11,7 +11,7 @@ import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { escapeLike } from '../../shared/validators/input-helpers';
 import { AuthRequest, hashPassword } from '../../shared/security';
-import type { AccountFilter, AccountStatusDto, ResetPasswordDto, StaffDto } from '../dto/auth.dto';
+import type { AccountFilter, AccountStatusDto, ResetPasswordDto, StaffDto, UpdateAccountProfileDto } from '../dto/auth.dto';
 import type { UpdateStaffPermissionsDto } from '../dto/staff-permissions.dto';
 
 @Injectable()
@@ -134,6 +134,52 @@ export class AdminAccountService {
       req,
     });
     return { id, permissions: cleanPermissions };
+  }
+
+  async updateAccountProfile(
+    adminId: string,
+    id: string,
+    body: UpdateAccountProfileDto,
+    req: AuthRequest,
+  ) {
+    const nextName = body.fullName.trim();
+    const nextEmail = body.email.trim().toLowerCase();
+    try {
+      return await this.db.transaction(async (client) => {
+        const target = await client.query<{ id: string; full_name: string; email: string; role: string }>(
+          'SELECT id, full_name, email, role FROM app_users WHERE id = $1 FOR UPDATE',
+          [id],
+        );
+        if (!target.rows[0]) throw new NotFoundException('Akun tidak ditemukan');
+        const updated = await client.query<{ id: string; fullName: string; email: string; role: string }>(
+          'UPDATE app_users SET full_name = $1, email = $2, updated_at = now() WHERE id = $3 RETURNING id, full_name AS "fullName", email, role',
+          [nextName, nextEmail, id],
+        );
+        await this.audit.record(
+          {
+            actorId: adminId,
+            targetUserId: id,
+            action: 'update_account_profile',
+            resourceType: 'app_user',
+            resourceId: id,
+            metadata: {
+              previousName: target.rows[0].full_name,
+              nextName,
+              previousEmail: target.rows[0].email,
+              nextEmail,
+            },
+            req,
+          },
+          client,
+        );
+        return updated.rows[0];
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw new ConflictException('Email sudah digunakan oleh akun lain');
+      }
+      throw error;
+    }
   }
 
   async updateAccountStatus(adminId: string, id: string, body: AccountStatusDto, req: AuthRequest) {

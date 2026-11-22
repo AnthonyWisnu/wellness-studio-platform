@@ -3,6 +3,7 @@ import { errorMessage } from '../../shared/errors'
 import { LockerAssignDialog } from './lockers/LockerAssignDialog'
 import { LockerCard } from './lockers/LockerCard'
 import { LockerCreateDialog } from './lockers/LockerCreateDialog'
+import { LockerEditDialog } from './lockers/LockerEditDialog'
 import { LockerKpiBanner } from './lockers/LockerKpiBanner'
 import { useAdminLockers, type LockerFilterTab } from './lockers/useAdminLockers'
 import './Management.css'
@@ -72,6 +73,8 @@ export function AdminLockersPanel({ show }: { show: (message: string) => void })
               }}
               onRelease={(id, code) => void state.handleRelease(id, code)}
               onToggleStatus={(id, active) => void state.handleToggleStatus(id, active)}
+              onEdit={(locker) => state.setEditingLocker(locker)}
+              onDelete={(locker) => void state.handleDelete(locker)}
             />
           ))}
 
@@ -91,6 +94,14 @@ export function AdminLockersPanel({ show }: { show: (message: string) => void })
         onClose={() => state.setCreateOpen(false)}
         onCreateSingle={state.handleCreateSingle}
         onCreateBatch={state.handleCreateBatch}
+      />
+
+      <LockerEditDialog
+        key={state.editingLocker?.id ?? 'closed'}
+        locker={state.editingLocker}
+        busy={state.busy}
+        onClose={() => state.setEditingLocker(null)}
+        onSave={state.handleUpdateCode}
       />
 
       <LockerAssignDialog

@@ -89,6 +89,17 @@ export class AccountStatusDto {
   reason?: string;
 }
 
+export class UpdateAccountProfileDto {
+  @ApiProperty({ example: 'Putu Mahendra' })
+  @IsString()
+  @Length(2, 100)
+  fullName!: string;
+
+  @ApiProperty({ example: 'staf@studio.example.id' })
+  @IsEmail()
+  email!: string;
+}
+
 export class StaffDto {
   @ApiProperty({ example: 'staf@studio.example.id' })
   @IsEmail()

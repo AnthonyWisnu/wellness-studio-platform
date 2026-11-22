@@ -32,7 +32,9 @@ export function PublicHero({ section, ctx }: { section: SiteSection; ctx: SiteBl
 
   if (ctx.page !== 'home') {
     const subPageIndex = ctx.page === 'schedule' ? 0 : ctx.page === 'membership' ? 1 : 2
+    const pageBannerMediaId = section.items?.[0]?.mediaId ?? null
     const bannerImage =
+      (pageBannerMediaId ? siteMediaUrl(pageBannerMediaId) : null) ??
       fallbackSlides[subPageIndex % fallbackSlides.length] ??
       siteMediaUrl(profile.heroMediaId) ??
       DEFAULT_HERO_IMAGE
@@ -66,14 +68,13 @@ export function PublicHero({ section, ctx }: { section: SiteSection; ctx: SiteBl
   }
 
   const activeCustom = customSlides ? customSlides[currentSlide] : null
-  const currentImage =
-    currentSlide === 0 && profile.heroMediaId
+  const currentImage = activeCustom?.mediaId
+    ? (siteMediaUrl(activeCustom.mediaId) ?? siteMediaUrl(profile.heroMediaId) ?? DEFAULT_HERO_IMAGE)
+    : currentSlide === 0 && profile.heroMediaId
       ? (siteMediaUrl(profile.heroMediaId) ?? DEFAULT_HERO_IMAGE)
-      : activeCustom?.mediaId
-        ? (siteMediaUrl(activeCustom.mediaId) ?? siteMediaUrl(profile.heroMediaId) ?? DEFAULT_HERO_IMAGE)
-        : fallbackSlides[currentSlide]
-  const currentTitle = section.title?.trim() || activeCustom?.title?.trim() || profile.name
-  const currentBody = section.body?.trim() || activeCustom?.body?.trim() || profile.description
+      : fallbackSlides[currentSlide]
+  const currentTitle = activeCustom?.title?.trim() || section.title?.trim() || profile.name
+  const currentBody = activeCustom?.body?.trim() || section.body?.trim() || profile.description
   const currentLabel = activeCustom?.caption?.trim() || section.label || ''
   const currentLink = activeCustom?.link || section.link || ''
 

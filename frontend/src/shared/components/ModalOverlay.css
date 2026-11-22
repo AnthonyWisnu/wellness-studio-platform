@@ -1,14 +1,14 @@
 .wellness-ticket-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(15, 23, 42, 0.68);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   z-index: 9999;
-  padding: 2.5rem 1rem;
-  overflow-y: auto;
+  padding: 16px;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .wellness-ticket-card {
@@ -18,16 +18,76 @@
   max-width: 440px;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  contain: layout style;
   margin: auto;
   border-radius: 0;
-  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.24);
   position: relative;
   border: 1px solid var(--color-border);
+  box-sizing: border-box;
+}
+
+/* Modal shell terpisah (header tetap, area scroll tunggal, footer tetap) untuk dialog panjang seperti Event */
+.wellness-modal-shell {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.wellness-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--color-border);
+  background: #ffffff;
+}
+
+.wellness-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px;
+}
+
+.wellness-modal-foot {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  padding: 14px 20px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-canvas);
+}
+
+.wellness-modal-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 @media (max-width: 520px) {
   .wellness-ticket-overlay {
-    padding: 1rem 0.75rem;
+    padding: 10px;
+  }
+  .wellness-ticket-card {
+    max-height: calc(100dvh - 20px);
+  }
+  .wellness-modal-head,
+  .wellness-modal-body,
+  .wellness-modal-foot {
+    padding-inline: 14px;
   }
 }
 
@@ -44,8 +104,11 @@
     inset: 0;
     background: transparent;
     padding: 0;
+    overflow: visible;
   }
-  .wellness-ticket-card {
+  .wellness-ticket-card,
+  .wellness-modal-shell,
+  .wellness-modal-body {
     box-shadow: none;
     border: 1px solid #ccc;
     margin: 20px auto;

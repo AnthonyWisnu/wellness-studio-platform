@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { Plus } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import type { AdminAccount } from '../../../shared/api'
 import { AdminDialog } from '../AdminDialog'
 import {
@@ -24,6 +24,11 @@ type Props = {
   onResetPassword: (event: FormEvent<HTMLFormElement>) => void
   credential: { email: string; password: string } | null
   onCloseCredential: () => void
+  editTarget: AdminAccount | null
+  editProfile: { fullName: string; email: string }
+  setEditProfile: (next: { fullName: string; email: string }) => void
+  onCloseEdit: () => void
+  onSaveEdit: (event: FormEvent<HTMLFormElement>) => void
 }
 
 export function AccountDialogs({
@@ -41,6 +46,11 @@ export function AccountDialogs({
   onResetPassword,
   credential,
   onCloseCredential,
+  editTarget,
+  editProfile,
+  setEditProfile,
+  onCloseEdit,
+  onSaveEdit,
 }: Props) {
   return (
     <>
@@ -190,6 +200,45 @@ export function AccountDialogs({
                 Reset dan Cabut Sesi
               </button>
               <button className="button button-text" type="button" onClick={onCloseReset}>
+                Batal
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminDialog>
+
+      <AdminDialog
+        open={Boolean(editTarget)}
+        title={`Ubah Profil Akun${editTarget ? ` · ${editTarget.fullName}` : ''}`}
+        description="Perbarui nama lengkap atau alamat email login pengguna. Riwayat transaksi, jadwal, dan log audit tetap terhubung ke akun ini."
+        onClose={onCloseEdit}
+      >
+        {editTarget && (
+          <form className="live-form admin-dialog-form" onSubmit={onSaveEdit}>
+            <label>
+              Nama lengkap
+              <input
+                required
+                minLength={2}
+                maxLength={100}
+                value={editProfile.fullName}
+                onChange={(event) => setEditProfile({ ...editProfile, fullName: event.target.value })}
+              />
+            </label>
+            <label>
+              Alamat email
+              <input
+                required
+                type="email"
+                value={editProfile.email}
+                onChange={(event) => setEditProfile({ ...editProfile, email: event.target.value })}
+              />
+            </label>
+            <div className="admin-form-actions">
+              <button className="button button-create" disabled={busy}>
+                <Check size={15} /> Simpan Perubahan
+              </button>
+              <button className="button button-text" type="button" onClick={onCloseEdit}>
                 Batal
               </button>
             </div>

@@ -56,6 +56,44 @@
   color: var(--muted);
   margin-bottom: 24px;
 }
+.login-aux-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.login-aux-links .live-switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.login-aux-links .live-switch:hover {
+  text-decoration: underline;
+}
+.login-aux-links .login-forgot-link {
+  color: var(--color-ink);
+}
+.login-aux-links .login-forgot-link:hover {
+  color: var(--color-primary);
+}
+.login-help-note {
+  margin-top: 14px;
+  margin-bottom: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
 .avatar-admin {
   background: var(--badge-bronze-bg);
   color: var(--badge-bronze-ink);
@@ -112,40 +150,44 @@
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(15, 23, 42, 0.62);
+  background: rgba(15, 23, 42, 0.68);
   display: grid;
   place-items: center;
   padding: 20px;
-  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 .booking-modal {
   position: relative;
   width: min(100%, 520px);
-  max-height: calc(100vh - 40px);
-  overflow: auto;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  contain: layout style;
   background: #ffffff;
   border: 1px solid var(--color-border);
   border-radius: 0;
   padding: 32px;
-  box-shadow: var(--shadow-dialog);
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.24);
 }
 .booking-modal h2 {
   font-size: 26px;
-  margin: 8px 34px 14px 0;
+  margin: 8px 44px 14px 0;
   text-transform: capitalize;
 }
 .modal-close {
   position: absolute;
-  right: 20px;
-  top: 20px;
+  right: 16px;
+  top: 16px;
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
   border-radius: 0;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   color: var(--color-ink);
+  cursor: pointer;
 }
 .modal-close:hover {
   background: var(--color-ink);

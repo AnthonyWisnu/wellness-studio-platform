@@ -19,4 +19,5 @@ export type PaymentSettings = {
   clientKey?: string
   serverKeyConfigured?: boolean
   signatureKeyConfigured?: boolean
+  updatedAt?: string
 }

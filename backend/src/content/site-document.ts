@@ -91,7 +91,7 @@ export function parseSiteDocument(value: unknown): SiteDocument {
       if (typeof section.visible !== 'boolean') fail('Visibilitas blok tidak valid');
       const link = string(section.link, 40, 'Tautan tombol');
       if (link && !['/jadwal', '/membership', '/kontak', '/masuk'].includes(link)) fail('Tautan tombol tidak tersedia');
-      const items = list(section.items, 12, 'Isi blok').map((rawItem) => {
+      const items = list(section.items, 20, 'Isi blok').map((rawItem) => {
         const item = object(rawItem, 'Isi blok');
         const link = item.link != null && item.link !== '' ? string(item.link, 40, 'Tautan item') : '';
         if (link && !['/jadwal', '/membership', '/kontak', '/masuk'].includes(link)) fail('Tautan item tidak tersedia');

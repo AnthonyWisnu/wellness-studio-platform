@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CalendarCheck2, CalendarDays, Edit3, MapPin, Plus, QrCode, Users } from 'lucide-react'
+import { CalendarCheck2, CalendarDays, Edit3, MapPin, Plus, QrCode, Trash2, Users } from 'lucide-react'
 import { api } from '../../../shared/api'
+import { useConfirm } from '../../../shared/confirm-context'
 import { formatDate } from '../../../shared/format'
 import { errorMessage } from '../../../shared/errors'
 import { EventEditorDialog } from './EventEditorDialog'
@@ -14,11 +15,13 @@ type Props = {
 }
 
 export function EventsManagement({ timezone, show }: Props) {
+  const confirm = useConfirm()
   const [events, setEvents] = useState<CommunityEvent[]>([])
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<CommunityEvent | null>(null)
   const [flyerEvent, setFlyerEvent] = useState<CommunityEvent | null>(null)
   const [rosterEvent, setRosterEvent] = useState<CommunityEvent | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   const load = useCallback(() => {
     void api<CommunityEvent[]>('/admin/events')
@@ -29,6 +32,30 @@ export function EventsManagement({ timezone, show }: Props) {
   useEffect(() => {
     load()
   }, [load])
+
+  async function handleDelete(evt: CommunityEvent) {
+    if (
+      !(await confirm({
+        title: `Hapus event "${evt.title}"?`,
+        description:
+          'Event yang belum memiliki riwayat peserta akan dihapus permanen. Untuk event yang sudah memiliki peserta, ubah status menjadi Dibatalkan melalui tombol Ubah agar proses pengembalian dana berjalan.',
+        confirmLabel: 'Hapus event',
+        tone: 'danger',
+      }))
+    ) {
+      return
+    }
+    setBusyId(evt.id)
+    try {
+      await api(`/admin/events/${evt.id}`, { method: 'DELETE' })
+      load()
+      show(`Event "${evt.title}" berhasil dihapus.`)
+    } catch (err) {
+      show(errorMessage(err))
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   async function openFlyer(event: CommunityEvent) {
     try {
@@ -90,8 +117,24 @@ export function EventsManagement({ timezone, show }: Props) {
           <div key={evt.id} className="panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '18px' }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                <span className={`tag ${evt.status === 'published' ? 'tag-green' : evt.status === 'completed' ? 'tag-blue' : 'tag-gold'}`}>
-                  {evt.status === 'published' ? 'Pendaftaran Dibuka' : evt.status === 'completed' ? 'Selesai' : 'Draf'}
+                <span
+                  className={`tag ${
+                    evt.status === 'published'
+                      ? 'tag-green'
+                      : evt.status === 'completed'
+                        ? 'tag-blue'
+                        : evt.status === 'cancelled'
+                          ? 'tag-red'
+                          : 'tag-gold'
+                  }`}
+                >
+                  {evt.status === 'published'
+                    ? 'Pendaftaran Dibuka'
+                    : evt.status === 'completed'
+                      ? 'Selesai'
+                      : evt.status === 'cancelled'
+                        ? 'Dibatalkan'
+                        : 'Draf'}
                 </span>
                 <span style={{ fontSize: '12px', color: 'var(--color-muted)', fontWeight: 700 }}>
                   {formatDate(evt.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -129,10 +172,27 @@ export function EventsManagement({ timezone, show }: Props) {
                 type="button"
                 className="button button-outline"
                 aria-label={`Ubah event ${evt.title}`}
+                title="Ubah event"
                 style={{ padding: '6px 8px', fontSize: '12px', minHeight: '38px' }}
+                disabled={busyId === evt.id}
                 onClick={() => void openEdit(evt)}
               >
                 <Edit3 size={14} />
+              </button>
+              <button
+                type="button"
+                className="button button-outline admin-event-delete-btn"
+                aria-label={`Hapus event ${evt.title}`}
+                title={
+                  (evt.totalRegistered || 0) > 0
+                    ? 'Event memiliki peserta terdaftar. Ubah status menjadi Dibatalkan lewat tombol Ubah.'
+                    : 'Hapus event'
+                }
+                style={{ padding: '6px 8px', fontSize: '12px', minHeight: '38px' }}
+                disabled={busyId === evt.id || (evt.totalRegistered || 0) > 0}
+                onClick={() => void handleDelete(evt)}
+              >
+                <Trash2 size={14} />
               </button>
             </div>
           </div>

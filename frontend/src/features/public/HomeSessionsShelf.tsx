@@ -51,8 +51,11 @@ export function HomeSessionsShelf({
               </button>
             </div>
           )}
-          <button className="zeira-btn zeira-btn-primary" onClick={() => ctx.go('/jadwal')}>
-            Lihat Jadwal <ArrowRight size={15} />
+          <button
+            className="zeira-btn zeira-btn-primary"
+            onClick={() => ctx.go(section.link?.trim() || '/jadwal')}
+          >
+            {section.label?.trim() || 'Lihat Jadwal'} <ArrowRight size={15} />
           </button>
         </div>
       </div>

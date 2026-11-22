@@ -67,6 +67,7 @@ export function AdminSessionsPanel({
           busy={state.busy}
           onEdit={state.edit}
           onCancel={(row) => void state.cancel(row)}
+          onDelete={(row) => void state.remove(row)}
         />
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, Globe2, X } from 'lucide-react'
 import { ConfirmContext, type Confirm, type Confirmation } from './confirm-context'
+import { lockBodyScroll } from './useAccessibleModal'
 import './ConfirmDialog.css'
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
@@ -27,8 +28,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const element = dialog.current
     if (!element) return
-    if (request && !element.open) element.showModal()
-    if (!request && element.open) element.close()
+    let releaseScrollLock: (() => void) | undefined
+    if (request) {
+      releaseScrollLock = lockBodyScroll()
+      if (!element.open) element.showModal()
+    } else if (element.open) {
+      element.close()
+    }
+    return () => {
+      releaseScrollLock?.()
+    }
   }, [request])
 
   useEffect(

@@ -36,6 +36,8 @@ export function useAdminAccounts(show: (message: string) => void) {
   const [verificationNote, setVerificationNote] = useState('')
   const [credential, setCredential] = useState<{ email: string; password: string } | null>(null)
   const [permissionsTarget, setPermissionsTarget] = useState<AdminAccount | null>(null)
+  const [editTarget, setEditTarget] = useState<AdminAccount | null>(null)
+  const [editProfile, setEditProfile] = useState<{ fullName: string; email: string }>({ fullName: '', email: '' })
   const [staffOpen, setStaffOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -139,6 +141,30 @@ export function useAdminAccounts(show: (message: string) => void) {
     }
   }
 
+  function openEditProfile(row: AdminAccount) {
+    setEditTarget(row)
+    setEditProfile({ fullName: row.fullName, email: row.email })
+  }
+
+  async function saveAccountProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editTarget) return
+    setBusy(true)
+    try {
+      await api(`/admin/accounts/${editTarget.id}`, {
+        method: 'PATCH',
+        body: { fullName: editProfile.fullName.trim(), email: editProfile.email.trim() },
+      })
+      setEditTarget(null)
+      await load()
+      show('Profil akun berhasil diperbarui.')
+    } catch (error) {
+      show(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setPage(1)
@@ -165,6 +191,12 @@ export function useAdminAccounts(show: (message: string) => void) {
     setCredential,
     permissionsTarget,
     setPermissionsTarget,
+    editTarget,
+    setEditTarget,
+    editProfile,
+    setEditProfile,
+    openEditProfile,
+    saveAccountProfile,
     staffOpen,
     setStaffOpen,
     busy,

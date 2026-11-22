@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Db } from '../../shared/db';
 import { escapeLike } from '../../shared/validators/input-helpers';
 import type { AssignDto, BatchLockerDto, LockerDto, LockerStatusDto, MemberSearch } from '../dto/locker.dto';
@@ -128,6 +128,51 @@ export class LockersService {
         else skippedCodes.push(code);
       }
       return { totalRequested: codes.length, createdCount: createdCodes.length, createdCodes, skippedCodes };
+    });
+  }
+
+  async updateCode(lockerId: string, body: LockerDto) {
+    const code = body.code.trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9-]{0,31}$/.test(code)) {
+      throw new BadRequestException('Nomor loker hanya boleh huruf, angka, dan tanda hubung');
+    }
+    try {
+      return await this.db.transaction(async (client) => {
+        const locker = await client.query<{ id: string }>('SELECT id FROM lockers WHERE id=$1 FOR UPDATE', [lockerId]);
+        if (!locker.rows[0]) throw new NotFoundException('Loker tidak ditemukan');
+        return (
+          await client.query('UPDATE lockers SET code=$1 WHERE id=$2 RETURNING id,code,active', [code, lockerId])
+        ).rows[0];
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw new ConflictException('Nomor loker sudah digunakan oleh loker lain');
+      }
+      throw error;
+    }
+  }
+
+  async deleteLocker(lockerId: string) {
+    return this.db.transaction(async (client) => {
+      const locker = await client.query<{ id: string }>('SELECT id FROM lockers WHERE id=$1 FOR UPDATE', [lockerId]);
+      if (!locker.rows[0]) throw new NotFoundException('Loker tidak ditemukan');
+      const activeAssignment = await client.query(
+        'SELECT 1 FROM locker_assignments WHERE locker_id=$1 AND released_at IS NULL LIMIT 1',
+        [lockerId],
+      );
+      if (activeAssignment.rowCount) {
+        throw new ConflictException('Loker sedang digunakan member aktif. Lepas penetapan terlebih dahulu.');
+      }
+      const anyAssignment = await client.query('SELECT 1 FROM locker_assignments WHERE locker_id=$1 LIMIT 1', [
+        lockerId,
+      ]);
+      if (anyAssignment.rowCount) {
+        throw new ConflictException(
+          'Loker sudah memiliki riwayat pemakaian member sehingga tidak dapat dihapus permanen. Gunakan status Perawatan untuk menonaktifkannya.',
+        );
+      }
+      await client.query('DELETE FROM lockers WHERE id=$1', [lockerId]);
+      return { deleted: true, id: lockerId };
     });
   }
 

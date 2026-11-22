@@ -83,8 +83,11 @@ export function HomePackageSection({
             </li>
           ))}
         </ul>
-        <button className="zeira-btn zeira-btn-primary" onClick={() => ctx.go('/membership')}>
-          Jelajahi Membership <ArrowRight size={16} />
+        <button
+          className="zeira-btn zeira-btn-primary"
+          onClick={() => ctx.go(section.link?.trim() || '/membership')}
+        >
+          {section.label?.trim() || 'Jelajahi Membership'} <ArrowRight size={16} />
         </button>
       </div>
     </section>

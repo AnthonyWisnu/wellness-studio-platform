@@ -16,7 +16,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { AuthRequest, assertAnyPermission, assertPermission, assertRole, SessionGuard } from '../../shared/security';
-import { AccountFilter, AccountStatusDto, ResetPasswordDto, StaffDto } from '../dto/auth.dto';
+import { AccountFilter, AccountStatusDto, ResetPasswordDto, StaffDto, UpdateAccountProfileDto } from '../dto/auth.dto';
 import { UpdateStaffPermissionsDto } from '../dto/staff-permissions.dto';
 import { AdminAccountService } from '../services/admin-account.service';
 
@@ -67,6 +67,18 @@ export class AdminAccountController {
   ) {
     const admin = assertRole(req, 'superadmin');
     return this.service.updateStaffPermissions(admin.id, id, body, req);
+  }
+
+  @Patch('accounts/:id')
+  @UseGuards(SessionGuard)
+  @ApiCookieAuth('wellness.sid')
+  async updateAccountProfile(
+    @Req() req: AuthRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateAccountProfileDto,
+  ) {
+    const admin = assertRole(req, 'superadmin');
+    return this.service.updateAccountProfile(admin.id, id, body, req);
   }
 
   @Patch('accounts/:id/status')

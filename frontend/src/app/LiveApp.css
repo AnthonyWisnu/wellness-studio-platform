@@ -168,12 +168,16 @@
   width: 100%;
 }
 .live-switch {
+  display: inline-flex;
+  align-items: center;
   border: 0;
   background: transparent;
-  padding: 18px 0;
-  color: var(--green);
-  font-size: 12px;
+  padding: 10px 0;
+  min-height: 44px;
+  color: var(--color-primary);
+  font-size: 13px;
   font-weight: 700;
+  cursor: pointer;
 }
 .live-centered {
   min-height: 75vh;
