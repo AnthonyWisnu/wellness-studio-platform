@@ -16,9 +16,11 @@ import { Throttle } from '@nestjs/throttler';
 import { IsString, Length } from 'class-validator';
 import { AuthRequest, assertRole, SessionGuard } from '../../shared/security';
 import type { Upload } from '../../shared/media-storage';
+import { TrimString } from '../../shared/validators/input-helpers';
 import { ProfileService } from '../services/profile.service';
 
-class ProfileDto {
+export class ProfileDto {
+  @TrimString()
   @IsString()
   @Length(2, 100)
   fullName!: string;

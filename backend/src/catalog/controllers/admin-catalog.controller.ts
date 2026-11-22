@@ -144,7 +144,7 @@ export class AdminController {
   })
   cancelSession(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
     const admin = assertPermission(req, 'classes_schedule');
-    return this.cancellations.cancelSession(id, admin.id);
+    return this.cancellations.cancelSession(id, admin.id, req);
   }
 
   @Get('schedule-rules')

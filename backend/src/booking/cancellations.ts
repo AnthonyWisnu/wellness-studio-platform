@@ -1,6 +1,8 @@
 import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { Db } from '../shared/db';
+import { AuditService } from '../shared/audit.service';
+import type { AuthRequest } from '../shared/security';
 import { appLogger } from '../shared/logging/app-logger';
 import { MailService } from '../mail/mail.service';
 import { PaymentsService } from '../payments/payments';
@@ -24,11 +26,16 @@ export function isCancellationTimely(nowMs: number, startsAtMs: number, cutoffMi
 
 @Injectable()
 export class CancellationsService {
+  private readonly audit: AuditService;
+
   constructor(
     private readonly db: Db,
     private readonly payments: PaymentsService,
     @Optional() private readonly mail?: MailService,
-  ) {}
+    @Optional() audit?: AuditService,
+  ) {
+    this.audit = audit ?? new AuditService(db);
+  }
 
   private async credited(client: PoolClient, bookingId: string): Promise<number> {
     const result = await client.query<{ total: string }>(`SELECT COALESCE(sum(amount_idr),0)::text AS total FROM wallet_entries WHERE booking_id=$1 AND kind IN ('class_refund','reservation_release')`, [bookingId]);
@@ -83,7 +90,7 @@ export class CancellationsService {
     return response;
   }
 
-  async cancelSession(sessionId: string, adminId: string) {
+  async cancelSession(sessionId: string, adminId: string, req?: AuthRequest) {
     const pendingOrderIds: string[] = [];
     const affectedNotifications: Array<{ customerId: string; creditedBalanceIdr: number; quotaReturned: boolean }> = [];
     const response = await this.db.transaction(async (client) => {
@@ -135,7 +142,23 @@ export class CancellationsService {
         });
       }
       await client.query(`UPDATE class_sessions SET status='cancelled',cancelled_at=now() WHERE id=$1`, [sessionId]);
-      await client.query(`INSERT INTO audit_logs (actor_id,action,reason) VALUES ($1,'cancel_session',$2)`, [adminId,sessionId]);
+      await this.audit.record(
+        {
+          actorId: adminId,
+          action: 'cancel_session',
+          reason: sessionId,
+          resourceType: 'class_session',
+          resourceId: sessionId,
+          metadata: {
+            bookingsCancelled,
+            previousCancellationsRestored,
+            creditedBalanceIdr,
+            quotaReturned,
+          },
+          req,
+        },
+        client,
+      );
       return { id: sessionId, status: 'cancelled', bookingsCancelled, previousCancellationsRestored, creditedBalanceIdr, quotaReturned };
     });
     for (const orderId of pendingOrderIds) {

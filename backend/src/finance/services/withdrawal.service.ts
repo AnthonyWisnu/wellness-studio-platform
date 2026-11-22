@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
+import { normalizeIdempotencyKey } from '../../shared/validators/input-helpers';
 import type { Actor, AuthRequest } from '../../shared/security';
 import {
   deleteMediaFile,
@@ -36,10 +37,7 @@ export class WithdrawalService {
     idempotencyKey: string | undefined,
     req: AuthRequest,
   ) {
-    const key = idempotencyKey?.trim() ?? '';
-    if (key.length < 8 || key.length > 128) {
-      throw new BadRequestException('Header Idempotency-Key wajib 8-128 karakter');
-    }
+    const key = normalizeIdempotencyKey(idempotencyKey);
     const cleanAccount = body.accountNumber.trim();
     const cleanName = body.accountName.trim();
     const cleanProvider = body.providerCode.toUpperCase().trim();
@@ -214,7 +212,7 @@ export class WithdrawalService {
     return { mimeType: found.rows[0].mime_type, bytes };
   }
 
-  async listAdminWithdrawals(caller: Actor, filter: WithdrawalFilterDto) {
+  async listAdminWithdrawals(caller: Actor, filter: WithdrawalFilterDto, req?: AuthRequest) {
     const canProcessPayouts =
       caller.role === 'superadmin' ||
       caller.role === 'finance' ||
@@ -256,11 +254,13 @@ export class WithdrawalService {
       [filter.status ?? null],
     );
 
-    return rows.rows.map(({ accountNumber, accountNumberLast4, proofMediaId, ...row }) => {
-      const visibleAccount =
-        canProcessPayouts && row.status === 'pending'
-          ? decryptPayoutAccount(accountNumber, row.customerId)
-          : maskAccountNumber(accountNumberLast4 || decryptPayoutAccount(accountNumber, row.customerId));
+    const decryptedIds: string[] = [];
+    const mapped = rows.rows.map(({ accountNumber, accountNumberLast4, proofMediaId, ...row }) => {
+      const shouldDecrypt = canProcessPayouts && row.status === 'pending';
+      if (shouldDecrypt) decryptedIds.push(row.id);
+      const visibleAccount = shouldDecrypt
+        ? decryptPayoutAccount(accountNumber, row.customerId)
+        : maskAccountNumber(accountNumberLast4 || decryptPayoutAccount(accountNumber, row.customerId));
       return {
         ...row,
         accountNumber: visibleAccount,
@@ -271,6 +271,22 @@ export class WithdrawalService {
             : null,
       };
     });
+
+    if (decryptedIds.length > 0) {
+      await this.audit.record({
+        actorId: caller.id,
+        action: 'view_payout_accounts',
+        resourceType: 'wallet_withdrawal',
+        metadata: {
+          decryptedCount: decryptedIds.length,
+          withdrawalIds: decryptedIds.slice(0, 50),
+          statusFilter: filter.status ?? null,
+        },
+        req,
+      });
+    }
+
+    return mapped;
   }
 
   async completeWithdrawal(

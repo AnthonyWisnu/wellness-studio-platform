@@ -1,5 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
+import {
+  collectConfiguredAes256Keys,
+  isValidKeyId,
+  parseStrictAes256Key,
+} from '../shared/utils/crypto-key-policy';
 
 const ENVELOPE_PREFIX = 'payout:v1:';
 
@@ -12,19 +17,18 @@ function payoutAad(customerId: string): Buffer {
 
 function keyFor(id: string): Buffer {
   try {
+    if (!isValidKeyId(id)) throw unavailable();
     const keys = JSON.parse(process.env.PAYOUT_DATA_KEYS?.trim() || '{}') as Record<string, unknown>;
-    const encoded = keys[id];
-    if (typeof encoded !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(encoded)) throw unavailable();
-    const key = Buffer.from(encoded, 'base64');
-    if (key.length !== 32) throw unavailable();
-
-    const midtransKeyRaw = process.env.MIDTRANS_SETTINGS_KEY?.trim() ?? '';
-    if (midtransKeyRaw && key.equals(Buffer.from(midtransKeyRaw, 'base64'))) throw unavailable();
-
-    const healthKeysRaw = process.env.HEALTH_DATA_KEYS?.trim() || '{}';
-    const healthKeys = JSON.parse(healthKeysRaw) as Record<string, unknown>;
-    for (const val of Object.values(healthKeys)) {
-      if (typeof val === 'string' && key.equals(Buffer.from(val, 'base64'))) throw unavailable();
+    const key = parseStrictAes256Key(keys[id], 'PAYOUT_DATA_KEYS');
+    const foreignKeys = [
+      ...collectConfiguredAes256Keys(process.env, {
+        singleVar: 'MIDTRANS_SETTINGS_KEY',
+        mapVar: 'MIDTRANS_SETTINGS_KEYS',
+      }),
+      ...collectConfiguredAes256Keys(process.env, { mapVar: 'HEALTH_DATA_KEYS' }),
+    ];
+    if (foreignKeys.some((other) => key.equals(other))) {
+      throw unavailable();
     }
     return key;
   } catch {

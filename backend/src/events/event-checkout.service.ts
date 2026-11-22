@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { Db } from '../shared/db';
+import { normalizeIdempotencyKey } from '../shared/validators/input-helpers';
 import { PaymentsService } from '../payments/payments';
 import { EVENT_CHECKOUT_MINUTES, refundCancelledEvent } from './event-payment-state';
 
@@ -30,10 +31,8 @@ export class EventCheckoutService {
     private readonly payments: PaymentsService,
   ) {}
 
-  async create(slug: string, activityId: string, customerId: string, key: string | undefined) {
-    if (!key || key.length < 8 || key.length > 128) {
-      throw new BadRequestException('Header Idempotency-Key wajib 8-128 karakter');
-    }
+  async create(slug: string, activityId: string, customerId: string, rawKey: string | undefined) {
+    const key = normalizeIdempotencyKey(rawKey);
     await this.payments.expirePendingEvents(customerId);
     const id = await this.db.transaction(async (client) => {
       const event = await client.query<{ id: string; timezone: string; prefix: string }>(

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { Db } from '../shared/db';
 import { StudioSettingsService } from '../shared/studio-settings.service';
 import { LEGAL_DOC_VERSIONS } from '../shared/legal-versions';
-import type { AuthRequest } from '../shared/security';
+import { type AuthRequest, validateSessionActor } from '../shared/security';
 import type { CreateEventDto, RegisterEventDto } from './events.dto';
 import { EventsAdminService } from './services/events-admin.service';
 
@@ -71,7 +71,18 @@ export class EventsService {
     return { ...event, activities: activitiesRes.rows };
   }
 
-  async register(slug: string, dto: RegisterEventDto, customerId?: string, req?: AuthRequest) {
+  async register(slug: string, dto: RegisterEventDto, explicitCustomerId?: string, req?: AuthRequest) {
+    let customerId = explicitCustomerId;
+    if (customerId === undefined && req?.session?.userId) {
+      const validated = await validateSessionActor(this.db, req);
+      if (
+        validated.status === 'ok' &&
+        validated.actor.role === 'customer' &&
+        !validated.actor.password_change_required
+      ) {
+        customerId = validated.actor.id;
+      }
+    }
     const ip = req?.ip ? String(req.ip).slice(0, 64) : null;
     const ua = typeof req?.headers?.['user-agent'] === 'string' ? req.headers['user-agent'].slice(0, 300) : null;
     return this.db.transaction(async (client) => {
@@ -139,7 +150,7 @@ export class EventsService {
       await client.query(
         `INSERT INTO user_consents (user_id, guest_email, document_type, document_version, ip_address, user_agent)
          VALUES ($1, $2, 'terms', $3, $5, $6), ($1, $2, 'privacy', $4, $5, $6)`,
-        [customerId ?? null, guestEmail, LEGAL_DOC_VERSIONS.terms, LEGAL_DOC_VERSIONS.privacy, ip, ua],
+        [customerId ?? null, customerId ? null : guestEmail, LEGAL_DOC_VERSIONS.terms, LEGAL_DOC_VERSIONS.privacy, ip, ua],
       );
 
       return {

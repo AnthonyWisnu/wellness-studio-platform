@@ -31,7 +31,8 @@ export class MediaService {
                 (s.logo_media_id = a.id
                   OR s.hero_media_id = a.id
                   OR EXISTS(SELECT 1 FROM studio_gallery g WHERE g.studio_id = 1 AND g.media_id = a.id)
-                  OR EXISTS(SELECT 1 FROM site_content_media cm WHERE cm.media_id = a.id)) AS used
+                  OR EXISTS(SELECT 1 FROM site_content_media cm WHERE cm.media_id = a.id)
+                  OR EXISTS(SELECT 1 FROM community_events ce WHERE ce.banner_media_id = a.id)) AS used
          FROM media_assets a
          CROSS JOIN studio s
          WHERE s.id = 1 AND a.purpose = 'public'
@@ -84,16 +85,19 @@ export class MediaService {
           `SELECT 1 FROM studio WHERE logo_media_id = $1 OR hero_media_id = $1
            UNION ALL SELECT 1 FROM studio_gallery WHERE media_id = $1
            UNION ALL SELECT 1 FROM site_content_media WHERE media_id = $1
+           UNION ALL SELECT 1 FROM community_events WHERE banner_media_id = $1
            LIMIT 1`,
           [id],
         );
-        if (used.rowCount) throw new ConflictException('Gambar masih digunakan oleh konten publik');
+        if (used.rowCount) {
+          throw new ConflictException('Gambar masih digunakan oleh konten publik atau banner event');
+        }
         await client.query("DELETE FROM media_assets WHERE id = $1 AND purpose = 'public'", [id]);
         return found.rows[0].storage_path;
       });
     } catch (error) {
       if ((error as { code?: string }).code === '23503') {
-        throw new ConflictException('Gambar masih digunakan oleh konten publik');
+        throw new ConflictException('Gambar masih digunakan oleh konten publik atau banner event');
       }
       throw error;
     }

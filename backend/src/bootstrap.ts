@@ -39,7 +39,7 @@ export function configureApp(app: INestApplication, config: AppConfig): void {
               frameAncestors: ["'none'"],
             },
           },
-      hsts: config.isProduction ? { maxAge: 31536000, includeSubDomains: true } : false,
+      hsts: config.isHardenedEnv ? { maxAge: 31536000, includeSubDomains: true } : false,
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       frameguard: { action: 'deny' },
       crossOriginResourcePolicy: { policy: 'same-site' },
@@ -69,7 +69,7 @@ export function configureApp(app: INestApplication, config: AppConfig): void {
       cookie: {
         httpOnly: true,
         sameSite: 'lax',
-        secure: config.isProduction,
+        secure: config.isHardenedEnv,
         maxAge: 1000 * 60 * 60 * 12,
       },
     }),

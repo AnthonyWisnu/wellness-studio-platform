@@ -1,9 +1,9 @@
-import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query, Req, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Header, NotFoundException, Param, ParseUUIDPipe, Query, Req, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOkResponse, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsDateString, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { Db } from '../shared/db';
-import { AuthRequest } from '../shared/security';
+import { AuthRequest, validateSessionActor } from '../shared/security';
 import { resolveMidtransEnvironment } from '../payments/midtrans';
 
 export class SessionFilter {
@@ -56,6 +56,8 @@ export class PublicController {
   }
 
   @Get('sessions')
+  @Header('Vary', 'Cookie')
+  @Header('Cache-Control', 'private, no-store')
   @ApiOkResponse({ schema: { example: [{ id: 'a16e4bdf-1b34-43d5-a593-55ccdd9601f9', localDate: '2026-09-26', startsAt: '2026-09-25T23:00:00.000Z', title: 'Gentle Flow', level: 'beginner', singlePriceIdr: 75000, seatsLeft: 10 }] } })
   async sessions(@Req() req: AuthRequest, @Query() filter: SessionFilter) {
     const viewer = await this.viewer(req);
@@ -64,6 +66,8 @@ export class PublicController {
   }
 
   @Get('sessions/:id')
+  @Header('Vary', 'Cookie')
+  @Header('Cache-Control', 'private, no-store')
   async session(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
     const viewer = await this.viewer(req);
     const result = await this.db.query(`SELECT s.id,s.local_date::text AS "localDate",s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.capacity,s.price_idr AS "singlePriceIdr",s.status,t.title,t.category,t.level,t.description,u.full_name AS "coachName",s.capacity - (SELECT count(*)::int FROM bookings b WHERE b.session_id=s.id AND (b.status='confirmed' OR b.status='pending_payment' AND b.hold_expires_at>now())) AS "seatsLeft" FROM class_sessions s JOIN class_types t ON t.id=s.class_type_id JOIN app_users u ON u.id=s.coach_id JOIN studio st ON st.id=1 WHERE s.id=$1 AND s.starts_at>now() AND s.local_date >= (now() AT TIME ZONE st.timezone)::date AND s.local_date < (now() AT TIME ZONE st.timezone)::date + $2::int`, [id, viewer.days]);
@@ -75,8 +79,11 @@ export class PublicController {
     const policy = await this.db.query<{ guest_schedule_days: number; member_schedule_days: number }>('SELECT guest_schedule_days,member_schedule_days FROM studio_policy WHERE studio_id=1');
     const p = policy.rows[0];
     if (!p) throw new ServiceUnavailableException('Konfigurasi studio belum diinisialisasi');
-    if (!req.session?.userId) return { days: p.guest_schedule_days };
-    const active = await this.db.query('SELECT 1 FROM memberships m JOIN studio st ON st.id=1 WHERE m.customer_id=$1 AND m.starts_on <= (now() AT TIME ZONE st.timezone)::date AND m.ends_on >= (now() AT TIME ZONE st.timezone)::date LIMIT 1', [req.session.userId]);
+    const session = await validateSessionActor(this.db, req);
+    if (session.status !== 'ok' || session.actor.password_change_required) {
+      return { days: p.guest_schedule_days };
+    }
+    const active = await this.db.query('SELECT 1 FROM memberships m JOIN studio st ON st.id=1 WHERE m.customer_id=$1 AND m.starts_on <= (now() AT TIME ZONE st.timezone)::date AND m.ends_on >= (now() AT TIME ZONE st.timezone)::date LIMIT 1', [session.actor.id]);
     return { days: active.rowCount ? p.member_schedule_days : p.guest_schedule_days };
   }
 }

@@ -43,7 +43,7 @@ export class EventsAdminService {
     const slug = (dto.slug ? slugify(dto.slug) : slugify(dto.title)) || `event-${Date.now()}`;
     return this.db.transaction(async (client) => {
       if (dto.bannerMediaId) {
-        const media = await client.query("SELECT 1 FROM media_assets WHERE id=$1 AND purpose='public'", [
+        const media = await client.query("SELECT 1 FROM media_assets WHERE id=$1 AND purpose='public' FOR SHARE", [
           dto.bannerMediaId,
         ]);
         if (!media.rowCount) {
@@ -88,7 +88,7 @@ export class EventsAdminService {
         throw new ConflictException('Tanggal event yang memiliki peserta tidak dapat diubah');
       }
       if (dto.bannerMediaId) {
-        const media = await client.query("SELECT 1 FROM media_assets WHERE id=$1 AND purpose='public'", [
+        const media = await client.query("SELECT 1 FROM media_assets WHERE id=$1 AND purpose='public' FOR SHARE", [
           dto.bannerMediaId,
         ]);
         if (!media.rowCount) {

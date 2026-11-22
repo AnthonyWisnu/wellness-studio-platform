@@ -42,7 +42,7 @@ export class AdminWithdrawalController {
   @Get('withdrawals')
   list(@Req() req: AuthRequest, @Query() filter: WithdrawalFilterDto) {
     const caller = assertAnyPermission(req, 'finance_payouts', 'finance_reports');
-    return this.service.listAdminWithdrawals(caller, filter);
+    return this.service.listAdminWithdrawals(caller, filter, req);
   }
 
   @Post('withdrawals/:id/complete')

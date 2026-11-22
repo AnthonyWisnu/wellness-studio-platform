@@ -33,8 +33,25 @@ function normalizeWhatsappDigits(raw: string): string {
   return digits
 }
 
-function isEmbeddableGoogleMapsUrl(url: string): boolean {
-  return /^https:\/\/(www\.google\.com\/maps\/embed|maps\.google\.com\/maps)/i.test(url.trim())
+function isEmbeddableGoogleMapsUrl(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) return false
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:' || parsed.port || parsed.username || parsed.password) return false
+    if (parsed.hostname === 'www.google.com' && /^\/maps\/embed(?:\/|$)/.test(parsed.pathname)) return true
+    if (
+      parsed.hostname === 'maps.google.com' &&
+      parsed.pathname === '/maps' &&
+      parsed.searchParams.get('output') === 'embed' &&
+      Boolean(parsed.searchParams.get('q'))
+    ) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
 }
 
 export function SiteContactForm({ document, setContact, change }: Props) {
@@ -170,7 +187,8 @@ export function SiteContactForm({ document, setContact, change }: Props) {
               title="Pratinjau Peta Lokasi Studio"
               src={document.contact.mapEmbedUrl}
               loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
+              referrerPolicy="strict-origin-when-cross-origin"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
             />
           </div>
         )}

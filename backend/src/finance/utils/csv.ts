@@ -53,9 +53,23 @@ export function formatDateTagInTimezone(value: Date | string, timeZone = 'Asia/M
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+const FORMULA_PREFIX_RE = /^(?:[\s\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF])*[=+\-@|\t\r]/;
+
+function stripUnsafeControlChars(value: string): string {
+  let out = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if ((code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f) {
+      continue;
+    }
+    out += value[i];
+  }
+  return out;
+}
+
 function escapeCsvCell(value: string | number | null | undefined): string {
-  const raw = String(value ?? '');
-  const safe = typeof value === 'string' && /^[\s]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const cleaned = stripUnsafeControlChars(String(value ?? ''));
+  const safe = typeof value === 'string' && FORMULA_PREFIX_RE.test(cleaned) ? `'${cleaned}` : cleaned;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 

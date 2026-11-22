@@ -10,6 +10,7 @@ import { PaymentsService } from '../payments/payments';
 import { PaymentSettings } from '../payments/payment-settings';
 import { MidtransClient } from '../payments/midtrans';
 import { AuthRequest, assertRole, SessionGuard } from '../shared/security';
+import { normalizeIdempotencyKey } from '../shared/validators/input-helpers';
 
 class PurchaseDto { @ApiProperty({ format: 'uuid', description: 'ID dari GET /api/v1/public/packages' }) @IsUUID() packageOptionId!: string; }
 
@@ -42,8 +43,8 @@ export async function activatePurchase(client: PoolClient, purchase: Pick<Purcha
 export class MembershipPurchasesService {
   constructor(private readonly db: Db, private readonly payments: PaymentsService, private readonly settings: PaymentSettings) {}
 
-  async create(customerId: string, optionId: string, key: string) {
-    if (!key || key.length < 8 || key.length > 128) throw new BadRequestException('Header Idempotency-Key wajib 8-128 karakter');
+  async create(customerId: string, optionId: string, rawKey: string) {
+    const key = normalizeIdempotencyKey(rawKey);
     await this.payments.expirePendingPackages(customerId);
     const created = await this.db.transaction(async (client) => {
       await client.query('SELECT id FROM app_users WHERE id=$1 FOR NO KEY UPDATE', [customerId]);

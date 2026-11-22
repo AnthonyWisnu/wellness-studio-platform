@@ -7,8 +7,15 @@ import { MailService, resolvePublicAppUrl } from '../../mail/mail.service';
 import { isCompromisedDemoHash } from '../utils/demo-credentials';
 
 export const DEFAULT_PASSWORD_RESET_TTL_MINUTES = 30;
+export const FORGOT_PASSWORD_MIN_RESPONSE_MS = 60;
 export const FORGOT_PASSWORD_GENERIC_MESSAGE =
   'Jika email tersebut terdaftar dan aktif, tautan pengaturan ulang kata sandi telah dikirim.';
+
+function waitMinimumResponseTime(startedAt: number, minMs = FORGOT_PASSWORD_MIN_RESPONSE_MS): Promise<void> {
+  const remaining = minMs - (Date.now() - startedAt);
+  if (remaining <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, remaining));
+}
 
 export function getPasswordResetTtlMinutes(env: NodeJS.ProcessEnv = process.env): number {
   const raw = env.PASSWORD_RESET_TTL_MINUTES?.trim();
@@ -41,75 +48,88 @@ export class PasswordResetService {
    * Respons selalu generik (anti-enumerasi email) terlepas dari status akun atau pengiriman email.
    */
   async requestReset(rawEmail: string, req: AuthRequest): Promise<{ message: string }> {
-    const email = rawEmail.trim().toLowerCase();
-    const userRes = await this.db.query<{
-      id: string;
-      full_name: string;
-      password_hash: string;
-      disabled_at: Date | null;
-    }>(
-      'SELECT id, full_name, password_hash, disabled_at FROM app_users WHERE email = $1',
-      [email],
-    );
-    const user = userRes.rows[0];
-    if (!user || user.disabled_at || isCompromisedDemoHash(user.password_hash)) {
-      return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
-    }
+    const startedAt = Date.now();
+    try {
+      const email = rawEmail.trim().toLowerCase();
+      const userRes = await this.db.query<{
+        id: string;
+        full_name: string;
+        password_hash: string;
+        disabled_at: Date | null;
+      }>(
+        'SELECT id, full_name, password_hash, disabled_at FROM app_users WHERE email = $1',
+        [email],
+      );
+      const user = userRes.rows[0];
+      if (!user || user.disabled_at || isCompromisedDemoHash(user.password_hash)) {
+        return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
+      }
 
-    // Cooldown ringan 60 detik per akun agar kotak masuk tidak dibanjiri permintaan ganda.
-    const recent = await this.db.query(
-      `SELECT 1 FROM password_reset_tokens
-       WHERE user_id = $1 AND used_at IS NULL AND created_at > now() - interval '60 seconds'
-       LIMIT 1`,
-      [user.id],
-    );
-    if (recent.rowCount) {
-      return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
-    }
-
-    const rawToken = randomBytes(32).toString('base64url');
-    const tokenHash = hashResetToken(rawToken);
-    const ttlMinutes = getPasswordResetTtlMinutes();
-    const ip = typeof req.ip === 'string' ? req.ip.slice(0, 64) : null;
-
-    await this.db.transaction(async (client) => {
-      await client.query(
-        'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
+      // Cooldown ringan 60 detik per akun agar kotak masuk tidak dibanjiri permintaan ganda.
+      const recent = await this.db.query(
+        `SELECT 1 FROM password_reset_tokens
+         WHERE user_id = $1 AND used_at IS NULL AND created_at > now() - interval '60 seconds'
+         LIMIT 1`,
         [user.id],
       );
-      await client.query(
-        `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, requested_ip)
-         VALUES ($1, $2, now() + ($3::int * interval '1 minute'), $4)`,
-        [user.id, tokenHash, ttlMinutes, ip],
+      if (recent.rowCount) {
+        return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
+      }
+
+      const rawToken = randomBytes(32).toString('base64url');
+      const tokenHash = hashResetToken(rawToken);
+      const ttlMinutes = getPasswordResetTtlMinutes();
+      const ip = typeof req.ip === 'string' ? req.ip.slice(0, 64) : null;
+
+      await this.db.transaction(async (client) => {
+        await client.query(
+          'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
+          [user.id],
+        );
+        await client.query(
+          `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, requested_ip)
+           VALUES ($1, $2, now() + ($3::int * interval '1 minute'), $4)`,
+          [user.id, tokenHash, ttlMinutes, ip],
+        );
+        await this.audit.record(
+          {
+            targetUserId: user.id,
+            action: 'password_reset_requested',
+            resourceType: 'app_user',
+            resourceId: user.id,
+            metadata: { ttlMinutes },
+            req,
+          },
+          client,
+        );
+      });
+
+      const studioRes = await this.db.query<{ name: string }>(
+        "SELECT coalesce(name, 'Wellness Studio') AS name FROM studio WHERE id = 1",
       );
-      await this.audit.record(
-        {
-          targetUserId: user.id,
-          action: 'password_reset_requested',
-          resourceType: 'app_user',
-          resourceId: user.id,
-          metadata: { ttlMinutes },
-          req,
-        },
-        client,
-      );
-    });
+      const studioName = studioRes.rows[0]?.name || 'Wellness Studio';
+      const resetUrl = `${resolvePublicAppUrl()}/reset-sandi?token=${encodeURIComponent(rawToken)}`;
 
-    const studioRes = await this.db.query<{ name: string }>(
-      "SELECT coalesce(name, 'Wellness Studio') AS name FROM studio WHERE id = 1",
-    );
-    const studioName = studioRes.rows[0]?.name || 'Wellness Studio';
-    const resetUrl = `${resolvePublicAppUrl()}/reset-sandi?token=${encodeURIComponent(rawToken)}`;
+      // Pengiriman email dijalankan non-blocking agar latensi SMTP/API tidak menjadi timing oracle.
+      if (this.mail) {
+        const mailService = this.mail;
+        void Promise.resolve()
+          .then(() =>
+            mailService.sendPasswordReset({
+              to: email,
+              fullName: user.full_name,
+              studioName,
+              resetUrl,
+              ttlMinutes,
+            }),
+          )
+          .catch(() => undefined);
+      }
 
-    await this.mail?.sendPasswordReset({
-      to: email,
-      fullName: user.full_name,
-      studioName,
-      resetUrl,
-      ttlMinutes,
-    });
-
-    return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
+      return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
+    } finally {
+      await waitMinimumResponseTime(startedAt);
+    }
   }
 
   /**

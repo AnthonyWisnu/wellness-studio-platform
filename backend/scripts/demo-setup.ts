@@ -24,7 +24,7 @@ const classes: Class[] = [
   { title: 'Deep Practice', category: 'Yoga', level: 'intermediate_2', description: 'Eksplorasi teknik dan ketahanan bagi peserta yang telah berpengalaman.', duration: 75, capacity: 8, price: 120000 },
   { title: 'Open Studio', category: 'Komunitas', level: 'beginner', description: 'Sesi pengenalan gratis dengan suasana santai dan ruang untuk bertanya.', duration: 45, capacity: 15, price: 0 },
 ];
-const customerNames = ['Ayu Lestari', 'Dimas Saputra', 'Lila Mahendra', 'Maya Kirana', 'Raka Pratama', 'Sinta Dewi'];
+const customerNames = ['Ayu Lestari', 'Lila Mahendra'];
 const assets = [
   ['logo', 'wellness-mark.webp'], ['hero', 'wellness-studio-hero.webp'], ['yoga', 'yoga-class.webp'],
   ['pilates', 'pilates-class.webp'], ['reception', 'reception-studio.webp'], ['recovery', 'recovery-studio.webp'],
@@ -34,7 +34,8 @@ function localOnly() {
   const raw = process.env.DATABASE_URL;
   if (!raw) throw new Error('DATABASE_URL belum diatur');
   const url = new URL(raw);
-  if (!['localhost', '127.0.0.1', '::1'].includes(url.hostname) || !['5432', '55432'].includes(url.port)) throw new Error('Demo hanya boleh memakai PostgreSQL lokal port 5432 atau 55432');
+  const port = url.port || '5432';
+  if (!['localhost', '127.0.0.1', '::1'].includes(url.hostname) || !['5432', '55432'].includes(port)) throw new Error('Demo hanya boleh memakai PostgreSQL lokal port 5432 atau 55432');
   if (process.env.NODE_ENV === 'production' || process.env.MIDTRANS_ENV !== 'sandbox') throw new Error('Demo hanya boleh dijalankan di lingkungan Midtrans Sandbox nonproduksi');
 }
 
@@ -102,6 +103,7 @@ async function booking(client: PoolClient, customerId: string, sessionId: string
 async function reset(client: PoolClient) {
   await client.query('UPDATE studio SET logo_media_id=NULL,hero_media_id=NULL WHERE id=1');
   const tables = [
+    'password_reset_tokens', 'user_consents', 'payment_webhook_logs', 'auth_login_attempts',
     'event_registrations', 'event_activities', 'community_events',
     'wallet_withdrawals',
     'site_content_media', 'site_publications', 'site_content', 'studio_gallery',
@@ -215,14 +217,13 @@ async function main() {
         }
       }
       for (let number = 1; number <= 12; number++) await client.query('INSERT INTO lockers (code) VALUES ($1)', [`A-${String(number).padStart(2, '0')}`]);
+      const ayu = people.find((entry) => entry.name === 'Ayu Lestari')!;
       const lila = people.find((entry) => entry.name === 'Lila Mahendra')!;
-      const sinta = people.find((entry) => entry.name === 'Sinta Dewi')!;
-      const maya = people.find((entry) => entry.name === 'Maya Kirana')!;
       const pastDate = day(today, -2);
       const pastSession = sessionIds.get(`Open Studio:${pastDate}`)!;
       const pastStart = (await client.query<{ starts_at: Date; ends_at: Date }>('SELECT starts_at,ends_at FROM class_sessions WHERE id=$1', [pastSession])).rows[0];
       const lilaBooking = await booking(client, lila.id, pastSession, new Date(pastStart.starts_at.getTime() - 48 * 3600000));
-      const sintaBooking = await booking(client, sinta.id, pastSession, new Date(pastStart.starts_at.getTime() - 48 * 3600000));
+      const ayuPastBooking = await booking(client, ayu.id, pastSession, new Date(pastStart.starts_at.getTime() - 48 * 3600000));
       const note = encryptHealth(
         'Pernah mengalami cedera pergelangan kaki; memilih gerakan dengan beban ringan saat diperlukan.',
         lila.id,
@@ -231,10 +232,10 @@ async function main() {
       await client.query('INSERT INTO health_profiles (customer_id,note,consented_at,updated_at) VALUES ($1,$2,$3,$3)', [lila.id, note, recordedAt]);
       await client.query('INSERT INTO health_profile_revisions (customer_id,note,recorded_at) VALUES ($1,$2,$3)', [lila.id, note, recordedAt]);
       await client.query('INSERT INTO health_snapshots (booking_id,customer_id,note,captured_at,delete_after) VALUES ($1,$2,$3,$4,$5)', [lilaBooking, lila.id, note, pastStart.starts_at, new Date(pastStart.ends_at.getTime() + 365 * 86400000)]);
-      await client.query(`INSERT INTO attendance (session_id,customer_id,booking_id,present,recorded_by,recorded_at,source) VALUES ($1,$2,$3,true,$4,$5,'coach'),($1,$6,$7,true,$4,$5,'coach')`, [pastSession, lila.id, lilaBooking, arya.id, new Date(pastStart.ends_at.getTime() + 600000), sinta.id, sintaBooking]);
+      await client.query(`INSERT INTO attendance (session_id,customer_id,booking_id,present,recorded_by,recorded_at,source) VALUES ($1,$2,$3,true,$4,$5,'coach'),($1,$6,$7,true,$4,$5,'coach')`, [pastSession, lila.id, lilaBooking, arya.id, new Date(pastStart.ends_at.getTime() + 600000), ayu.id, ayuPastBooking]);
       await client.query(`INSERT INTO attendance_corrections (session_id,customer_id,booking_id,actor_id,previous_present,new_present,reason,corrected_at)
-        VALUES ($1,$2,$3,$4,false,true,'Kehadiran dikonfirmasi ulang dari daftar studio',$5)`, [pastSession, sinta.id, sintaBooking, admin.id, new Date(pastStart.ends_at.getTime() + 2 * 3600000)]);
-      await booking(client, maya.id, sessionIds.get(`Open Studio:${day(today, 2)}`)!, new Date());
+        VALUES ($1,$2,$3,$4,false,true,'Kehadiran dikonfirmasi ulang dari daftar studio',$5)`, [pastSession, ayu.id, ayuPastBooking, admin.id, new Date(pastStart.ends_at.getTime() + 2 * 3600000)]);
+      await booking(client, ayu.id, sessionIds.get(`Open Studio:${day(today, 2)}`)!, new Date());
 
       const evtId = randomUUID();
       await client.query(`INSERT INTO community_events (id, slug, title, description, location_name, location_address, start_date, end_date, status)

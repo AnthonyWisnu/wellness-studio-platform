@@ -38,43 +38,47 @@ export class CatalogAdminService {
   }
 
   async setPolicies(adminId: string, body: PolicyDto, req: AuthRequest) {
-    if (body.bookingCodePrefix) {
-      const clean = body.bookingCodePrefix.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (clean.length >= 2 && clean.length <= 6) {
-        await this.studioSettings.updateBookingCodePrefix(clean);
+    await this.db.transaction(async (client) => {
+      let updatedPrefix: string | undefined;
+      if (body.bookingCodePrefix !== undefined) {
+        updatedPrefix = await this.studioSettings.updateBookingCodePrefix(body.bookingCodePrefix, client);
       }
-    }
-    await this.db.query(
-      `UPDATE studio_policy
-       SET guest_schedule_days=$1, member_schedule_days=$2, booking_cutoff_minutes=$3,
-           cancellation_cutoff_minutes=$4, seat_hold_minutes=$5, monthly_class_quota=$6,
-           locker_enabled=$7, updated_at=now()
-       WHERE studio_id=1`,
-      [
-        body.guestScheduleDays,
-        body.memberScheduleDays,
-        body.bookingCutoffMinutes,
-        body.cancellationCutoffMinutes,
-        body.seatHoldMinutes,
-        body.monthlyClassQuota,
-        body.lockerEnabled,
-      ],
-    );
-    await this.audit.record({
-      actorId: adminId,
-      action: 'update_studio_policy',
-      resourceType: 'studio_policy',
-      resourceId: 'studio:1',
-      metadata: {
-        guestScheduleDays: body.guestScheduleDays,
-        memberScheduleDays: body.memberScheduleDays,
-        bookingCutoffMinutes: body.bookingCutoffMinutes,
-        cancellationCutoffMinutes: body.cancellationCutoffMinutes,
-        seatHoldMinutes: body.seatHoldMinutes,
-        monthlyClassQuota: body.monthlyClassQuota,
-        lockerEnabled: body.lockerEnabled,
-      },
-      req,
+      await client.query(
+        `UPDATE studio_policy
+         SET guest_schedule_days=$1, member_schedule_days=$2, booking_cutoff_minutes=$3,
+             cancellation_cutoff_minutes=$4, seat_hold_minutes=$5, monthly_class_quota=$6,
+             locker_enabled=$7, updated_at=now()
+         WHERE studio_id=1`,
+        [
+          body.guestScheduleDays,
+          body.memberScheduleDays,
+          body.bookingCutoffMinutes,
+          body.cancellationCutoffMinutes,
+          body.seatHoldMinutes,
+          body.monthlyClassQuota,
+          body.lockerEnabled,
+        ],
+      );
+      await this.audit.record(
+        {
+          actorId: adminId,
+          action: 'update_studio_policy',
+          resourceType: 'studio_policy',
+          resourceId: 'studio:1',
+          metadata: {
+            guestScheduleDays: body.guestScheduleDays,
+            memberScheduleDays: body.memberScheduleDays,
+            bookingCutoffMinutes: body.bookingCutoffMinutes,
+            cancellationCutoffMinutes: body.cancellationCutoffMinutes,
+            seatHoldMinutes: body.seatHoldMinutes,
+            monthlyClassQuota: body.monthlyClassQuota,
+            lockerEnabled: body.lockerEnabled,
+            ...(updatedPrefix !== undefined ? { bookingCodePrefix: updatedPrefix } : {}),
+          },
+          req,
+        },
+        client,
+      );
     });
     return this.getPolicies();
   }
@@ -231,22 +235,22 @@ export class CatalogAdminService {
          SET class_type_id=t.id,coach_id=u.id,local_date=$3::date,starts_at=($3::date+$4::time) AT TIME ZONE st.timezone,
              ends_at=(($3::date+$4::time) AT TIME ZONE st.timezone)+t.duration_minutes*interval '1 minute',capacity=$5,price_idr=$6
          FROM class_types t JOIN app_users u ON u.id=$2 AND u.role='coach' AND u.disabled_at IS NULL CROSS JOIN studio st
-         WHERE s.id=$7 AND t.id=$1 AND st.id=1 RETURNING s.id`,
+         WHERE s.id=$7 AND t.id=$1 AND t.active=true AND st.id=1 RETURNING s.id`,
         [b.classTypeId, b.coachId, b.localDate, b.localStartTime, b.capacity, b.priceIdr, id],
       );
-      if (!changed.rows[0]) throw new BadRequestException('Jenis kelas atau pelatih tidak valid');
+      if (!changed.rows[0]) throw new BadRequestException('Jenis kelas (aktif) atau pelatih tidak valid');
       return changed.rows[0];
     });
   }
 
   async deleteSession(id: string) {
     return this.db.transaction(async (client) => {
-      const existing = await client.query<{ id: string; status: string }>(
-        'SELECT id, status FROM class_sessions WHERE id=$1 FOR UPDATE',
+      const existing = await client.query<{ id: string; status: string; ended?: boolean }>(
+        'SELECT id, status, (ends_at <= now()) AS ended FROM class_sessions WHERE id=$1 FOR UPDATE',
         [id],
       );
       if (!existing.rows[0]) throw new NotFoundException('Sesi tidak ditemukan');
-      if (existing.rows[0].status === 'finished') {
+      if (existing.rows[0].status === 'finished' || existing.rows[0].ended === true) {
         throw new ConflictException('Sesi yang sudah selesai tidak dapat dihapus permanen');
       }
       const [booking, attendance] = await Promise.all([

@@ -151,10 +151,24 @@ export class AdminAccountService {
           [id],
         );
         if (!target.rows[0]) throw new NotFoundException('Akun tidak ditemukan');
+        if (target.rows[0].role === 'superadmin' && target.rows[0].id !== adminId) {
+          throw new ForbiddenException(
+            'Profil akun Superadmin lain tidak dapat diubah melalui API web; gunakan CLI owner:provision di server',
+          );
+        }
+        const emailChanged = target.rows[0].email.toLowerCase() !== nextEmail;
         const updated = await client.query<{ id: string; fullName: string; email: string; role: string }>(
           'UPDATE app_users SET full_name = $1, email = $2, updated_at = now() WHERE id = $3 RETURNING id, full_name AS "fullName", email, role',
           [nextName, nextEmail, id],
         );
+        if (emailChanged) {
+          await client.query(
+            'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
+            [id],
+          );
+          await client.query(`DELETE FROM "session" WHERE sess->>'userId' = $1`, [id]);
+          await client.query('DELETE FROM auth_login_attempts WHERE email = $1', [target.rows[0].email]);
+        }
         await this.audit.record(
           {
             actorId: adminId,
@@ -192,12 +206,21 @@ export class AdminAccountService {
         [id],
       );
       if (!target.rows[0]) throw new NotFoundException('Akun tidak ditemukan');
+      if (target.rows[0].role === 'superadmin') {
+        throw new ForbiddenException(
+          'Status aktif akun Superadmin lain tidak dapat diubah melalui API web; gunakan CLI owner:provision di server',
+        );
+      }
       await client.query(
         'UPDATE app_users SET disabled_at = CASE WHEN $1 THEN now() ELSE NULL END, updated_at = now() WHERE id = $2',
         [body.disabled, id],
       );
       if (body.disabled) {
         await client.query(`DELETE FROM "session" WHERE sess->>'userId' = $1`, [id]);
+        await client.query(
+          'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
+          [id],
+        );
       }
       await this.audit.record(
         {
@@ -225,10 +248,18 @@ export class AdminAccountService {
     if (id === admin.id) throw new ForbiddenException('Gunakan menu ganti kata sandi untuk akun sendiri');
     const temporaryPassword = randomBytes(18).toString('base64url');
     await this.db.transaction(async (client) => {
-      const target = await client.query<{ role: string }>('SELECT role FROM app_users WHERE id=$1 FOR UPDATE', [id]);
+      const target = await client.query<{ role: string; email?: string }>(
+        'SELECT role, email FROM app_users WHERE id=$1 FOR UPDATE',
+        [id],
+      );
       if (!target.rows[0]) throw new NotFoundException('Akun tidak ditemukan');
       if (admin.role !== 'superadmin' && !['customer', 'coach'].includes(target.rows[0].role)) {
         throw new ForbiddenException('Anda tidak berhak mereset akun ini');
+      }
+      if (target.rows[0].role === 'superadmin') {
+        throw new ForbiddenException(
+          'Anda tidak berhak mereset akun Superadmin lain melalui API web; gunakan CLI owner:provision di server',
+        );
       }
       const changed = await client.query(
         `UPDATE app_users
@@ -239,12 +270,19 @@ export class AdminAccountService {
       );
       if (!changed.rowCount) throw new ForbiddenException('Akun tidak ditemukan');
       await client.query(`DELETE FROM "session" WHERE sess->>'userId' = $1`, [id]);
+      await client.query(
+        'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
+        [id],
+      );
+      if (target.rows[0].email) {
+        await client.query('DELETE FROM auth_login_attempts WHERE email = $1', [target.rows[0].email]);
+      }
       await this.audit.record(
         {
           actorId: admin.id,
           targetUserId: id,
           action: 'reset_password',
-          reason: body.verificationNote,
+          reason: body.verificationNote.trim(),
           resourceType: 'app_user',
           resourceId: id,
           req,

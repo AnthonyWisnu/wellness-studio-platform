@@ -15,6 +15,8 @@ type Intent = {
   item_name: string;
   event_slug: string | null;
   event_registration_id: string | null;
+  is_booking: boolean;
+  seat_hold_minutes: number | null;
 };
 
 /**
@@ -30,7 +32,9 @@ export async function prepareSnapIntent(db: Db, settings: PaymentSettings, order
               COALESCE(b.hold_expires_at, pp.expires_at, r.hold_expires_at) AS expires_at,
               u.email, u.full_name AS name,
               COALESCE(t.title, 'Membership ' || pp.duration_months || ' bulan', e.title || ' - ' || a.title) AS item_name,
-              e.slug AS event_slug, r.id AS event_registration_id
+              e.slug AS event_slug, r.id AS event_registration_id,
+              (p.booking_id IS NOT NULL) AS is_booking,
+              sp.seat_hold_minutes
        FROM payment_transactions p
        LEFT JOIN bookings b ON b.id = p.booking_id
        LEFT JOIN class_sessions s ON s.id = b.session_id
@@ -39,6 +43,7 @@ export async function prepareSnapIntent(db: Db, settings: PaymentSettings, order
        LEFT JOIN event_registrations r ON r.id = p.event_registration_id
        LEFT JOIN community_events e ON e.id = r.event_id
        LEFT JOIN event_activities a ON a.id = r.activity_id
+       LEFT JOIN studio_policy sp ON sp.studio_id = 1
        JOIN app_users u ON u.id = COALESCE(b.customer_id, pp.customer_id, r.customer_id)
        WHERE p.order_id = $1`,
       [orderId],
@@ -62,10 +67,15 @@ export async function prepareSnapIntent(db: Db, settings: PaymentSettings, order
       intent.event_slug && intent.event_registration_id
         ? `/events/${encodeURIComponent(intent.event_slug)}?registration=${encodeURIComponent(intent.event_registration_id)}`
         : undefined;
+    const remainingMinutes = Math.max(1, Math.ceil((intent.expires_at.getTime() - Date.now()) / 60_000));
+    const configuredHoldMinutes = Math.max(1, Math.min(60, Number(intent.seat_hold_minutes ?? 15)));
+    const expiryMinutes = intent.is_booking
+      ? Math.min(configuredHoldMinutes, remainingMinutes)
+      : Math.min(60, remainingMinutes);
     const snap = await provider.createSnapTransaction(
       orderId,
       intent.gross_amount_idr,
-      15,
+      expiryMinutes,
       { email: intent.email, name: intent.name, itemName: intent.item_name },
       returnPath,
     );

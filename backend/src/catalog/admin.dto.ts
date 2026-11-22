@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const MAX_PRICE_IDR = 1_000_000_000;
@@ -40,7 +41,14 @@ export class PolicyDto {
   @ApiProperty({ example: true })
   @IsBoolean() lockerEnabled!: boolean;
   @ApiPropertyOptional({ example: 'WEL' })
-  @IsOptional() @IsString() @Length(2, 6) bookingCodePrefix?: string;
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(2, 6)
+  @Matches(/^[A-Za-z0-9]{2,6}$/, {
+    message: 'Prefix kode pesanan hanya boleh 2-6 karakter huruf atau angka',
+  })
+  bookingCodePrefix?: string;
 }
 export class SessionDto {
   @ApiProperty({ format: 'uuid' })

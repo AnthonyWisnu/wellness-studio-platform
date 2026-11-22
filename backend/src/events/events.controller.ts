@@ -41,8 +41,7 @@ export class PublicEventsController {
   @Post(':slug/register')
   @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
   register(@Param('slug') slug: string, @Body() body: RegisterEventDto, @Req() req: AuthRequest) {
-    const customerId = req.session?.userId
-    return this.service.register(slug, body, customerId, req)
+    return this.service.register(slug, body, undefined, req)
   }
 }
 

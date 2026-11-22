@@ -1,13 +1,13 @@
 -- Inisialisasi role PostgreSQL least-privilege pada pembuatan database pertama kali.
 -- Jalankan oleh superuser / POSTGRES_ADMIN_USER (wellness_migrator).
--- PENTING: Ganti password wellness_app dengan kata sandi acak kuat segera setelah container aktif:
---   ALTER ROLE wellness_app WITH PASSWORD '<PASSWORD_ACAK_KUAT>';
+-- PENTING: Role wellness_app dibuat NOLOGIN tanpa kata sandi statis agar tidak pernah aktif dengan kredensial bawaan.
+-- Aktifkan dan setel kata sandi acak kuat segera setelah container database aktif:
+--   ALTER ROLE wellness_app WITH LOGIN PASSWORD '<PASSWORD_ACAK_KUAT>';
 
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'wellness_app') THEN
-    CREATE ROLE wellness_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION
-      PASSWORD 'GANTI_SEGERA_SETELAH_INIT';
+    CREATE ROLE wellness_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION;
   END IF;
 END
 $$;

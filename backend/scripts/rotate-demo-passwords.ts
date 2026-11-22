@@ -8,8 +8,9 @@ type Account = { name: string; email: string; role: 'superadmin' | 'finance' | '
 
 async function main() {
   const url = new URL(process.env.DATABASE_URL ?? '');
-  if (!['localhost', '127.0.0.1', '::1'].includes(url.hostname) || !['5432', '55432'].includes(url.port) || process.env.NODE_ENV === 'production' || process.env.MIDTRANS_ENV !== 'sandbox') {
-    throw new Error('Rotasi demo hanya boleh memakai PostgreSQL lokal port 55432 dan Midtrans Sandbox');
+  const port = url.port || '5432';
+  if (!['localhost', '127.0.0.1', '::1'].includes(url.hostname) || !['5432', '55432'].includes(port) || process.env.NODE_ENV === 'production' || process.env.MIDTRANS_ENV !== 'sandbox') {
+    throw new Error('Rotasi demo hanya boleh memakai PostgreSQL lokal port 5432/55432 dan Midtrans Sandbox');
   }
   const file = resolve(process.cwd(), '.qa/demo-accounts.json');
   const current = JSON.parse(await readFile(file, 'utf8')) as { accounts: Account[] };

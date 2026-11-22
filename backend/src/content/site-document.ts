@@ -49,14 +49,18 @@ function ids(value: unknown, max: number, label: string): string[] {
 function httpsUrl(value: unknown, label: string): string {
   const result = string(value, 800, label);
   if (!result) return '';
-  try { if (new URL(result).protocol !== 'https:') fail(`${label} harus HTTPS`); }
+  let parsed: URL;
+  try { parsed = new URL(result); }
   catch { fail(`${label} bukan URL yang valid`); }
+  if (parsed.protocol !== 'https:') fail(`${label} harus HTTPS`);
+  if (parsed.username || parsed.password) fail(`${label} tidak boleh mengandung kredensial URL`);
   return result;
 }
 function mapUrl(value: unknown): string {
   const result = httpsUrl(value, 'URL peta');
   if (!result) return '';
   const url = new URL(result);
+  if (url.username || url.password || url.port) fail('Gunakan URL sematan dari Google Maps');
   const sharedEmbed = url.hostname === 'www.google.com' && /^\/maps\/embed(?:\/|$)/.test(url.pathname);
   const queryEmbed = url.hostname === 'maps.google.com' && url.pathname === '/maps' && url.searchParams.get('output') === 'embed' && Boolean(url.searchParams.get('q'));
   if (!sharedEmbed && !queryEmbed) fail('Gunakan URL sematan dari Google Maps');
@@ -91,7 +95,9 @@ export function parseSiteDocument(value: unknown): SiteDocument {
       if (typeof section.visible !== 'boolean') fail('Visibilitas blok tidak valid');
       const link = string(section.link, 40, 'Tautan tombol');
       if (link && !['/jadwal', '/membership', '/kontak', '/masuk'].includes(link)) fail('Tautan tombol tidak tersedia');
-      const items = list(section.items, 20, 'Isi blok').map((rawItem) => {
+      const maxItems = type === 'hero' ? 8 : 20;
+      const itemsLabel = type === 'hero' ? 'Slide hero' : 'Isi blok';
+      const items = list(section.items, maxItems, itemsLabel).map((rawItem) => {
         const item = object(rawItem, 'Isi blok');
         const link = item.link != null && item.link !== '' ? string(item.link, 40, 'Tautan item') : '';
         if (link && !['/jadwal', '/membership', '/kontak', '/masuk'].includes(link)) fail('Tautan item tidak tersedia');

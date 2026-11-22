@@ -31,6 +31,9 @@ export class ProfileService {
 
   async updateFullName(actorId: string, fullName: string) {
     const cleaned = fullName.trim();
+    if (cleaned.length < 2 || cleaned.length > 100) {
+      throw new BadRequestException('Nama lengkap harus 2-100 karakter');
+    }
     await this.db.query('UPDATE app_users SET full_name=$1,updated_at=now() WHERE id=$2', [cleaned, actorId]);
     return { fullName: cleaned };
   }

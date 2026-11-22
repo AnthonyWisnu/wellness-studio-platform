@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { Db } from '../../shared/db';
 import { appLogger } from '../../shared/logging/app-logger';
 import { StudioSettingsService } from '../../shared/studio-settings.service';
+import { normalizeIdempotencyKey } from '../../shared/validators/input-helpers';
 import { MailService } from '../../mail/mail.service';
 import { monthlyQuota, type DateRange } from '../../membership/quota';
 import { PaymentsService } from '../../payments/payments';
@@ -46,10 +47,8 @@ export class BookingService {
     });
   }
 
-  async createBooking(customerId: string, body: BookingDto, key: string | undefined) {
-    if (!key || key.length < 8 || key.length > 128) {
-      throw new BadRequestException('Header Idempotency-Key wajib 8-128 karakter');
-    }
+  async createBooking(customerId: string, body: BookingDto, rawKey: string | undefined) {
+    const key = normalizeIdempotencyKey(rawKey);
     if (body.paymentChoice === 'quota' && body.useBalance) {
       throw new BadRequestException('Saldo tidak dipakai bersama jatah member');
     }

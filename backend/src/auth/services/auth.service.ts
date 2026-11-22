@@ -11,6 +11,7 @@ import type { Response } from 'express';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { LEGAL_DOC_VERSIONS } from '../../shared/legal-versions';
+import { isHardenedRuntimeEnv } from '../../shared/utils/crypto-key-policy';
 import {
   AuthRequest,
   hashPassword,
@@ -114,8 +115,8 @@ export class AuthService {
         await client.query('INSERT INTO wallet_accounts (customer_id) VALUES ($1)', [userId]);
         await client.query(
           `INSERT INTO user_consents (user_id, guest_email, document_type, document_version, ip_address, user_agent)
-           VALUES ($1, $2, 'terms', $3, $5, $6), ($1, $2, 'privacy', $4, $5, $6)`,
-          [userId, email, LEGAL_DOC_VERSIONS.terms, LEGAL_DOC_VERSIONS.privacy, ip, ua],
+           VALUES ($1, NULL, 'terms', $2, $4, $5), ($1, NULL, 'privacy', $3, $4, $5)`,
+          [userId, LEGAL_DOC_VERSIONS.terms, LEGAL_DOC_VERSIONS.privacy, ip, ua],
         );
         await this.audit.record(
           { actorId: userId, targetUserId: userId, action: 'register', req },
@@ -237,7 +238,7 @@ export class AuthService {
     res.clearCookie('wellness.sid', {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHardenedRuntimeEnv(process.env.NODE_ENV),
       path: '/',
     });
     if (actorId) {
@@ -264,12 +265,18 @@ export class AuthService {
       throw new ForbiddenException('Kata sandi saat ini salah');
     }
     const nextHash = await hashPassword(body.newPassword);
-    await this.db.query(
-      `UPDATE app_users
-       SET password_hash = $1, password_change_required = false, temporary_password_expires_at = NULL, updated_at = now()
-       WHERE id = $2`,
-      [nextHash, actor.id],
-    );
+    await this.db.transaction(async (client) => {
+      await client.query(
+        `UPDATE app_users
+         SET password_hash = $1, password_change_required = false, temporary_password_expires_at = NULL, updated_at = now()
+         WHERE id = $2`,
+        [nextHash, actor.id],
+      );
+      await client.query(
+        'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
+        [actor.id],
+      );
+    });
     await regenerateSession(req);
     req.session.userId = actor.id;
     req.session.createdAt = Date.now();

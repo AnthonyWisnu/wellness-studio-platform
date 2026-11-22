@@ -1,5 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
+import {
+  collectConfiguredAes256Keys,
+  isValidKeyId,
+  parseStrictAes256Key,
+} from '../shared/utils/crypto-key-policy';
 
 const unavailable = () =>
   new ServiceUnavailableException('Catatan kesehatan sementara belum tersedia. Hubungi pengelola studio.');
@@ -10,14 +15,17 @@ function healthAad(customerId: string): Buffer {
 
 function keyFor(id: string): Buffer {
   try {
+    if (!isValidKeyId(id)) throw unavailable();
     const keys = JSON.parse(process.env.HEALTH_DATA_KEYS ?? '{}') as Record<string, unknown>;
-    const encoded = keys[id];
-    if (typeof encoded !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(encoded)) throw unavailable();
-    const key = Buffer.from(encoded, 'base64');
-    if (
-      key.length !== 32 ||
-      key.equals(Buffer.from(process.env.MIDTRANS_SETTINGS_KEY ?? '', 'base64'))
-    ) {
+    const key = parseStrictAes256Key(keys[id], 'HEALTH_DATA_KEYS');
+    const foreignKeys = [
+      ...collectConfiguredAes256Keys(process.env, {
+        singleVar: 'MIDTRANS_SETTINGS_KEY',
+        mapVar: 'MIDTRANS_SETTINGS_KEYS',
+      }),
+      ...collectConfiguredAes256Keys(process.env, { mapVar: 'PAYOUT_DATA_KEYS' }),
+    ];
+    if (foreignKeys.some((other) => key.equals(other))) {
       throw unavailable();
     }
     return key;

@@ -80,13 +80,18 @@ test('register mewajibkan CSRF dan persetujuan UU PDP, menetapkan cookie HttpOnl
   const cookies = Array.isArray(rawCookie) ? rawCookie.map(String) : rawCookie ? [String(rawCookie)] : [];
   assert.ok(cookies.some((c) => c.includes('wellness.sid=') && /httponly/i.test(c) && /samesite=lax/i.test(c)));
 
-  const consents = await h.db.query<{ document_type: string }>(
-    'SELECT document_type FROM user_consents WHERE guest_email = $1 ORDER BY document_type',
-    ['nina@example.id'],
+  const registeredId = (ok.body as { id: string }).id;
+  const consents = await h.db.query<{ document_type: string; guest_email: string | null }>(
+    'SELECT document_type, guest_email FROM user_consents WHERE user_id = $1 ORDER BY document_type',
+    [registeredId],
   );
   assert.deepEqual(
     consents.rows.map((r) => r.document_type),
     ['privacy', 'terms'],
+  );
+  assert.equal(
+    consents.rows.every((r) => r.guest_email === null),
+    true,
   );
 
   // Sesi aktif dapat membaca /me

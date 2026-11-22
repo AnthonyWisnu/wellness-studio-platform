@@ -7,6 +7,7 @@ import { decryptHealth } from '../../health/health-crypto';
 import { decryptPayoutAccount, maskAccountNumber } from '../../finance/payout-crypto';
 import { deleteMediaFile } from '../../shared/media-storage';
 import { LEGAL_DOC_VERSIONS } from '../../shared/legal-versions';
+import { isHardenedRuntimeEnv } from '../../shared/utils/crypto-key-policy';
 import { getHealthSnapshotRetentionDays } from '../../config/app-config';
 import type { DeleteAccountDto } from '../dto/privacy.dto';
 
@@ -177,8 +178,13 @@ export class PrivacyService {
   async deleteCustomerAccount(actor: Actor, body: DeleteAccountDto, req: AuthRequest, res: Response) {
     let avatarStoragePath: string | null = null;
     await this.db.transaction(async (client) => {
-      const userRes = await client.query<{ id: string; password_hash: string; avatar_media_id: string | null }>(
-        'SELECT id, password_hash, avatar_media_id FROM app_users WHERE id = $1 FOR UPDATE',
+      const userRes = await client.query<{
+        id: string;
+        email: string;
+        password_hash: string;
+        avatar_media_id: string | null;
+      }>(
+        'SELECT id, email, password_hash, avatar_media_id FROM app_users WHERE id = $1 FOR UPDATE',
         [actor.id],
       );
       const user = userRes.rows[0];
@@ -187,13 +193,16 @@ export class PrivacyService {
         throw new UnauthorizedException('Kata sandi saat ini salah');
       }
 
-      const [activeBookings, pendingWithdrawals, wallet, activeEvents] = await Promise.all([
+      const [activeBookings, pendingPackages, pendingWithdrawals, wallet, activeEvents] = await Promise.all([
         client.query(
           `SELECT 1 FROM bookings b JOIN class_sessions s ON s.id = b.session_id
-           WHERE b.customer_id = $1 AND (b.status = 'pending_payment' OR (b.status = 'confirmed' AND s.starts_at > now()))
+           WHERE b.customer_id = $1 AND (b.status = 'pending_payment' OR (b.status = 'confirmed' AND s.ends_at > now()))
            LIMIT 1`,
           [actor.id],
         ),
+        client.query("SELECT 1 FROM package_purchases WHERE customer_id = $1 AND status = 'pending_payment' LIMIT 1", [
+          actor.id,
+        ]),
         client.query("SELECT 1 FROM wallet_withdrawals WHERE customer_id = $1 AND status = 'pending' LIMIT 1", [actor.id]),
         client.query<{ balance_idr: string }>(
           'SELECT balance_idr FROM wallet_accounts WHERE customer_id = $1 FOR UPDATE',
@@ -209,7 +218,12 @@ export class PrivacyService {
 
       if (activeBookings.rowCount) {
         throw new ConflictException(
-          'Akun tidak dapat dihapus karena masih terdapat pemesanan kelas mendatang atau menunggu pembayaran.',
+          'Akun tidak dapat dihapus karena masih terdapat pemesanan kelas yang sedang berlangsung, mendatang, atau menunggu pembayaran.',
+        );
+      }
+      if (pendingPackages.rowCount) {
+        throw new ConflictException(
+          'Akun tidak dapat dihapus karena masih terdapat pembelian paket membership yang menunggu pembayaran.',
         );
       }
       if (pendingWithdrawals.rowCount) {
@@ -251,9 +265,13 @@ export class PrivacyService {
         [actor.id, anonEmail],
       );
       await client.query(
-        `UPDATE wallet_withdrawals SET account_name = 'Akun Dihapus', account_number = 'ANONYMIZED' WHERE customer_id = $1`,
+        `UPDATE wallet_withdrawals
+         SET account_name = 'Akun Dihapus', account_number = 'ANONYMIZED', account_number_last4 = NULL
+         WHERE customer_id = $1`,
         [actor.id],
       );
+      await client.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [actor.id]);
+      await client.query('DELETE FROM auth_login_attempts WHERE email = $1', [user.email]);
       await client.query(
         `UPDATE app_users
          SET email = $2, full_name = 'Akun Dihapus', password_hash = 'disabled$anonymized',
@@ -281,7 +299,7 @@ export class PrivacyService {
     res.clearCookie('wellness.sid', {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHardenedRuntimeEnv(process.env.NODE_ENV),
       path: '/',
     });
     return { deleted: true, anonymized: true };

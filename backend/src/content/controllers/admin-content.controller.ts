@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Optional,
   Param,
   ParseUUIDPipe,
   Post,
@@ -16,9 +17,11 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiCookieAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, Length } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 import { Db } from '../../shared/db';
-import { StudioSettingsService } from '../../shared/studio-settings.service';
+import { AuditService } from '../../shared/audit.service';
+import { normalizeBookingCodePrefix, StudioSettingsService } from '../../shared/studio-settings.service';
 import { AuthRequest, assertPermission, SessionGuard } from '../../shared/security';
 import { maxBytes, type Upload } from '../../shared/media-storage';
 import { SiteService } from '../site.service';
@@ -33,7 +36,15 @@ export class ContentDto {
   @ApiProperty({ nullable: true, format: 'uuid' }) @IsOptional() @IsUUID() logoMediaId!: string | null;
   @ApiProperty({ nullable: true, format: 'uuid' }) @IsOptional() @IsUUID() heroMediaId!: string | null;
   @ApiProperty({ type: [String], format: 'uuid' }) @IsArray() @ArrayMaxSize(12) @IsUUID('4', { each: true }) galleryMediaIds!: string[];
-  @ApiPropertyOptional({ example: 'WEL' }) @IsOptional() @IsString() @Length(2, 6) bookingCodePrefix?: string;
+  @ApiPropertyOptional({ example: 'WEL' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(2, 6)
+  @Matches(/^[A-Za-z0-9]{2,6}$/, {
+    message: 'Prefix kode pesanan hanya boleh 2-6 karakter huruf atau angka',
+  })
+  bookingCodePrefix?: string;
 }
 
 @ApiTags('admin content')
@@ -41,12 +52,17 @@ export class ContentDto {
 @UseGuards(SessionGuard)
 @Controller('admin')
 export class AdminContentController {
+  private readonly audit: AuditService;
+
   constructor(
     private readonly db: Db,
     private readonly site: SiteService,
     private readonly media: MediaService,
     private readonly studioSettings: StudioSettingsService,
-  ) {}
+    @Optional() audit?: AuditService,
+  ) {
+    this.audit = audit ?? new AuditService(db);
+  }
 
   @Get('content')
   async content(@Req() req: AuthRequest) {
@@ -71,8 +87,21 @@ export class AdminContentController {
     if (new Set(body.galleryMediaIds).size !== body.galleryMediaIds.length) {
       throw new BadRequestException('Foto galeri tidak boleh diulang');
     }
-    if (body.bookingCodePrefix) {
-      await this.studioSettings.updateBookingCodePrefix(body.bookingCodePrefix);
+    if (body.bookingCodePrefix !== undefined) {
+      const nextPrefix = normalizeBookingCodePrefix(body.bookingCodePrefix);
+      const currentPrefix = await this.studioSettings.getBookingCodePrefix();
+      if (nextPrefix !== currentPrefix) {
+        assertPermission(req, 'studio_policy');
+        await this.studioSettings.updateBookingCodePrefix(nextPrefix);
+        await this.audit.record({
+          actorId: admin.id,
+          action: 'update_booking_code_prefix',
+          resourceType: 'studio_policy',
+          resourceId: 'studio:1',
+          metadata: { previousPrefix: currentPrefix, bookingCodePrefix: nextPrefix },
+          req,
+        });
+      }
     }
     const current = await this.site.draft();
     const document = current.document;

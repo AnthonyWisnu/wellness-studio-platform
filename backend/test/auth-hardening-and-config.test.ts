@@ -25,7 +25,7 @@ function validProdEnv(): NodeJS.ProcessEnv {
     PORT: '3000',
     HOST: '0.0.0.0',
     DATABASE_URL: 'postgresql://wellness_app:kuatsekali@db:5432/wellness',
-    SESSION_SECRET: 'a'.repeat(48),
+    SESSION_SECRET: randomBytes(32).toString('hex'),
     FRONTEND_ORIGIN: 'https://studio.example.id',
     PUBLIC_APP_URL: 'https://studio.example.id',
     TRUST_PROXY: '1',

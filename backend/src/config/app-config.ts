@@ -1,5 +1,13 @@
 import { isAbsolute } from 'node:path';
 import { resolveMidtransEnvironment, type MidtransEnvironment } from '../payments/midtrans';
+import {
+  assertDisjointKeyDomains,
+  hasSufficientSecretEntropy,
+  isHardenedRuntimeEnv,
+  isPlaceholderSecret,
+  parseAes256KeyRing,
+  parseStrictAes256Key,
+} from '../shared/utils/crypto-key-policy';
 
 export type NodeEnv = 'development' | 'test' | 'staging' | 'production';
 export type TrustProxyValue = boolean | number | string;
@@ -7,6 +15,7 @@ export type TrustProxyValue = boolean | number | string;
 export type AppConfig = {
   nodeEnv: NodeEnv;
   isProduction: boolean;
+  isHardenedEnv: boolean;
   port: number;
   host: string;
   databaseUrl: string;
@@ -120,9 +129,16 @@ function parsePublicAppUrl(raw: string | undefined, frontendOrigins: string[], i
   return url.origin;
 }
 
-export function parseTrustProxy(raw: string | undefined, isProduction: boolean): TrustProxyValue {
+export function parseTrustProxy(raw: string | undefined, isHardenedEnv: boolean): TrustProxyValue {
   const value = raw?.trim();
-  if (!value) return isProduction ? 'loopback' : false;
+  if (!value) {
+    if (isHardenedEnv) {
+      throw new Error(
+        "TRUST_PROXY wajib diisi secara eksplisit pada produksi/staging (misal '1' atau CIDR subnet proxy, bukan kosong atau 'true')",
+      );
+    }
+    return false;
+  }
   if (value.toLowerCase() === 'false') return false;
   if (value.toLowerCase() === 'true') {
     throw new Error("TRUST_PROXY='true' terlalu permisif; gunakan angka hop (misal 1), 'loopback', atau subnet proxy");
@@ -135,94 +151,50 @@ export function parseTrustProxy(raw: string | undefined, isProduction: boolean):
   return value;
 }
 
-function validateEncryptionKeys(env: NodeJS.ProcessEnv, isProduction: boolean): void {
+function validateEncryptionKeys(env: NodeJS.ProcessEnv, isHardenedEnv: boolean): void {
   const midtransKeyId = env.MIDTRANS_SETTINGS_KEY_ID?.trim() ?? '';
   const midtransKeysRaw = env.MIDTRANS_SETTINGS_KEYS?.trim() ?? '';
   const midtransKeyRaw = env.MIDTRANS_SETTINGS_KEY?.trim() ?? '';
-  let midtransBuf: Buffer | null = null;
+  const midtransKeys: Buffer[] = [];
+
   if (midtransKeyId || midtransKeysRaw) {
-    if (!/^[A-Za-z0-9_-]{1,32}$/.test(midtransKeyId)) {
-      throw new Error('MIDTRANS_SETTINGS_KEY_ID tidak valid');
+    const ring = parseAes256KeyRing(
+      midtransKeysRaw,
+      midtransKeyId,
+      'MIDTRANS_SETTINGS_KEY_ID',
+      'MIDTRANS_SETTINGS_KEYS',
+    );
+    midtransKeys.push(...ring.allKeys);
+    if (midtransKeyRaw) {
+      midtransKeys.push(parseStrictAes256Key(midtransKeyRaw, 'MIDTRANS_SETTINGS_KEY'));
     }
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(midtransKeysRaw) as Record<string, unknown>;
-    } catch {
-      throw new Error('MIDTRANS_SETTINGS_KEYS harus berupa JSON valid');
-    }
-    const encoded = parsed[midtransKeyId];
-    if (typeof encoded !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(encoded)) {
-      throw new Error('Kunci aktif pada MIDTRANS_SETTINGS_KEYS harus berupa base64 dari 32 byte acak');
-    }
-    const buf = Buffer.from(encoded, 'base64');
-    if (buf.length !== 32) {
-      throw new Error('Kunci aktif pada MIDTRANS_SETTINGS_KEYS harus tepat 32 byte');
-    }
-    midtransBuf = buf;
-  } else if (isProduction || midtransKeyRaw) {
-    const buf = Buffer.from(midtransKeyRaw, 'base64');
-    if (buf.length !== 32 || /replace-with/i.test(midtransKeyRaw)) {
-      throw new Error('MIDTRANS_SETTINGS_KEY harus berupa base64 dari 32 byte acak');
-    }
-    midtransBuf = buf;
+  } else if (isHardenedEnv || midtransKeyRaw) {
+    midtransKeys.push(parseStrictAes256Key(midtransKeyRaw, 'MIDTRANS_SETTINGS_KEY'));
   }
 
-  let healthBuf: Buffer | null = null;
   const healthKeyId = env.HEALTH_DATA_KEY_ID?.trim() ?? '';
   const healthKeysRaw = env.HEALTH_DATA_KEYS?.trim() ?? '';
-  if (isProduction || healthKeyId || healthKeysRaw) {
-    if (!/^[A-Za-z0-9_-]{1,32}$/.test(healthKeyId)) {
-      throw new Error('HEALTH_DATA_KEY_ID tidak valid');
-    }
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(healthKeysRaw) as Record<string, unknown>;
-    } catch {
-      throw new Error('HEALTH_DATA_KEYS harus berupa JSON valid');
-    }
-    const encoded = parsed[healthKeyId];
-    if (typeof encoded !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(encoded)) {
-      throw new Error('Kunci aktif pada HEALTH_DATA_KEYS harus berupa base64 dari 32 byte acak');
-    }
-    const keyBuf = Buffer.from(encoded, 'base64');
-    if (keyBuf.length !== 32) {
-      throw new Error('Kunci aktif pada HEALTH_DATA_KEYS harus tepat 32 byte');
-    }
-    if (midtransBuf && keyBuf.equals(midtransBuf)) {
-      throw new Error('HEALTH_DATA_KEYS harus berbeda dari MIDTRANS_SETTINGS_KEY');
-    }
-    healthBuf = keyBuf;
+  const healthKeys: Buffer[] = [];
+  if (isHardenedEnv || healthKeyId || healthKeysRaw) {
+    const ring = parseAes256KeyRing(healthKeysRaw, healthKeyId, 'HEALTH_DATA_KEY_ID', 'HEALTH_DATA_KEYS');
+    healthKeys.push(...ring.allKeys);
   }
 
   const payoutKeyId = env.PAYOUT_DATA_KEY_ID?.trim() ?? '';
   const payoutKeysRaw = env.PAYOUT_DATA_KEYS?.trim() ?? '';
-  if (isProduction || payoutKeyId || payoutKeysRaw) {
-    if (!/^[A-Za-z0-9_-]{1,32}$/.test(payoutKeyId)) {
-      throw new Error('PAYOUT_DATA_KEY_ID tidak valid');
-    }
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(payoutKeysRaw) as Record<string, unknown>;
-    } catch {
-      throw new Error('PAYOUT_DATA_KEYS harus berupa JSON valid');
-    }
-    const encoded = parsed[payoutKeyId];
-    if (typeof encoded !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(encoded)) {
-      throw new Error('Kunci aktif pada PAYOUT_DATA_KEYS harus berupa base64 dari 32 byte acak');
-    }
-    const keyBuf = Buffer.from(encoded, 'base64');
-    if (keyBuf.length !== 32) {
-      throw new Error('Kunci aktif pada PAYOUT_DATA_KEYS harus tepat 32 byte');
-    }
-    if (midtransBuf && keyBuf.equals(midtransBuf)) {
-      throw new Error('PAYOUT_DATA_KEYS harus berbeda dari MIDTRANS_SETTINGS_KEY');
-    }
-    if (healthBuf && keyBuf.equals(healthBuf)) {
-      throw new Error('PAYOUT_DATA_KEYS harus berbeda dari HEALTH_DATA_KEYS');
-    }
+  const payoutKeys: Buffer[] = [];
+  if (isHardenedEnv || payoutKeyId || payoutKeysRaw) {
+    const ring = parseAes256KeyRing(payoutKeysRaw, payoutKeyId, 'PAYOUT_DATA_KEY_ID', 'PAYOUT_DATA_KEYS');
+    payoutKeys.push(...ring.allKeys);
   }
 
-  if (isProduction) {
+  assertDisjointKeyDomains([
+    { name: 'MIDTRANS_SETTINGS_KEY', keys: midtransKeys },
+    { name: 'HEALTH_DATA_KEYS', keys: healthKeys },
+    { name: 'PAYOUT_DATA_KEYS', keys: payoutKeys },
+  ]);
+
+  if (isHardenedEnv) {
     const mediaDir = env.MEDIA_STORAGE_DIR?.trim() ?? '';
     if (!mediaDir || !isAbsolute(mediaDir)) {
       throw new Error('MEDIA_STORAGE_DIR wajib berupa path absolut di luar direktori aplikasi pada produksi');
@@ -233,21 +205,25 @@ function validateEncryptionKeys(env: NodeJS.ProcessEnv, isProduction: boolean): 
 export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const nodeEnv = parseNodeEnv(env.NODE_ENV);
   const isProduction = nodeEnv === 'production';
+  const isHardenedEnv = isHardenedRuntimeEnv(nodeEnv);
 
   const sessionSecret = env.SESSION_SECRET ?? '';
-  if (sessionSecret.length < 32 || (isProduction && /replace-with|change-me/i.test(sessionSecret))) {
+  if (sessionSecret.length < 32 || (isHardenedEnv && isPlaceholderSecret(sessionSecret))) {
     throw new Error('SESSION_SECRET minimal 32 karakter acak dan bukan nilai placeholder');
+  }
+  if (isHardenedEnv && !hasSufficientSecretEntropy(sessionSecret)) {
+    throw new Error('SESSION_SECRET terlalu lemah (entropi rendah); gunakan minimal 12 karakter unik acak');
   }
 
   const databaseUrl = parseDatabaseUrl(env.DATABASE_URL);
-  const frontendOrigins = parseFrontendOrigins(env.FRONTEND_ORIGIN, isProduction);
-  const publicAppUrl = parsePublicAppUrl(env.PUBLIC_APP_URL, frontendOrigins, isProduction);
-  const trustProxy = parseTrustProxy(env.TRUST_PROXY, isProduction);
+  const frontendOrigins = parseFrontendOrigins(env.FRONTEND_ORIGIN, isHardenedEnv);
+  const publicAppUrl = parsePublicAppUrl(env.PUBLIC_APP_URL, frontendOrigins, isHardenedEnv);
+  const trustProxy = parseTrustProxy(env.TRUST_PROXY, isHardenedEnv);
   const port = parsePort(env.PORT);
   const host = env.HOST?.trim() || '127.0.0.1';
 
-  // Swagger /api/docs selalu dinonaktifkan di produksi.
-  const enableSwagger = !isProduction && env.ENABLE_SWAGGER !== 'false';
+  // Swagger /api/docs selalu dinonaktifkan pada lingkungan produksi dan staging.
+  const enableSwagger = !isHardenedEnv && env.ENABLE_SWAGGER !== 'false';
 
   // Validasi MIDTRANS_ENV konsisten dengan resolveMidtransEnvironment().
   const prevMidtransEnv = process.env.MIDTRANS_ENV;
@@ -268,12 +244,13 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     }
   }
 
-  validateEncryptionKeys(env, isProduction);
+  validateEncryptionKeys(env, isHardenedEnv);
   const healthSnapshotRetentionDays = getHealthSnapshotRetentionDays(env);
 
   return {
     nodeEnv,
     isProduction,
+    isHardenedEnv,
     port,
     host,
     databaseUrl,

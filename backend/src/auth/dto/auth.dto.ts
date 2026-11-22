@@ -1,14 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Equals, IsArray, IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import { SearchPageFilter } from '../../shared/dto/pagination.dto';
+import { IsNotOnlyWhitespace, TrimString } from '../../shared/validators/input-helpers';
 import { ALLOWED_STAFF_PERMISSIONS } from './staff-permissions.dto';
 
 export class RegisterDto {
   @ApiProperty({ example: 'pelanggan@example.com' })
+  @TrimString()
   @IsEmail()
   email!: string;
 
   @ApiProperty({ example: 'Ayu Lestari' })
+  @TrimString()
   @IsString()
   @Length(2, 100)
   fullName!: string;
@@ -16,6 +19,7 @@ export class RegisterDto {
   @ApiProperty({ minLength: 12, writeOnly: true })
   @IsString()
   @Length(12, 128)
+  @IsNotOnlyWhitespace({ message: 'Kata sandi tidak boleh hanya berisi spasi' })
   password!: string;
 
   @ApiProperty({ example: true, description: 'Persetujuan eksplisit terhadap Syarat & Ketentuan' })
@@ -31,6 +35,7 @@ export class RegisterDto {
 
 export class LoginDto {
   @ApiProperty({ example: 'pelanggan@example.com' })
+  @TrimString()
   @IsEmail()
   email!: string;
 
@@ -49,17 +54,20 @@ export class ChangePasswordDto {
   @ApiProperty({ minLength: 12, writeOnly: true })
   @IsString()
   @Length(12, 128)
+  @IsNotOnlyWhitespace({ message: 'Kata sandi baru tidak boleh hanya berisi spasi' })
   newPassword!: string;
 }
 
 export class ForgotPasswordDto {
   @ApiProperty({ example: 'pelanggan@example.com' })
+  @TrimString()
   @IsEmail()
   email!: string;
 }
 
 export class CompletePasswordResetDto {
   @ApiProperty({ writeOnly: true })
+  @TrimString()
   @IsString()
   @Length(32, 256)
   token!: string;
@@ -67,11 +75,13 @@ export class CompletePasswordResetDto {
   @ApiProperty({ minLength: 12, writeOnly: true })
   @IsString()
   @Length(12, 128)
+  @IsNotOnlyWhitespace({ message: 'Kata sandi baru tidak boleh hanya berisi spasi' })
   newPassword!: string;
 }
 
 export class ResetPasswordDto {
   @ApiProperty({ example: 'Peminta memperlihatkan inbox email akun di hadapan admin' })
+  @TrimString()
   @IsString()
   @Length(8, 500)
   verificationNote!: string;
@@ -84,6 +94,7 @@ export class AccountStatusDto {
 
   @ApiPropertyOptional({ example: 'Staf sudah tidak aktif bertugas' })
   @IsOptional()
+  @TrimString()
   @IsString()
   @Length(3, 300)
   reason?: string;
@@ -91,21 +102,25 @@ export class AccountStatusDto {
 
 export class UpdateAccountProfileDto {
   @ApiProperty({ example: 'Putu Mahendra' })
+  @TrimString()
   @IsString()
   @Length(2, 100)
   fullName!: string;
 
   @ApiProperty({ example: 'staf@studio.example.id' })
+  @TrimString()
   @IsEmail()
   email!: string;
 }
 
 export class StaffDto {
   @ApiProperty({ example: 'staf@studio.example.id' })
+  @TrimString()
   @IsEmail()
   email!: string;
 
   @ApiProperty({ example: 'Putu Mahendra' })
+  @TrimString()
   @IsString()
   @Length(2, 100)
   fullName!: string;
@@ -113,6 +128,7 @@ export class StaffDto {
   @ApiProperty({ minLength: 12, writeOnly: true })
   @IsString()
   @Length(12, 128)
+  @IsNotOnlyWhitespace({ message: 'Kata sandi sementara tidak boleh hanya berisi spasi' })
   password!: string;
 
   @ApiProperty({ enum: ['coach', 'admin', 'finance', 'superadmin'] })

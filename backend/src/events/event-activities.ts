@@ -41,8 +41,9 @@ export async function saveEventActivities(
     start_time: string;
     end_time: string;
     local_date: string | null;
+    price_idr: number;
   }>(
-    'SELECT id, start_time, end_time, local_date::text FROM event_activities WHERE event_id = $1 FOR UPDATE',
+    'SELECT id, start_time, end_time, local_date::text, price_idr FROM event_activities WHERE event_id = $1 FOR UPDATE',
     [eventId],
   );
   const known = new Set(existing.rows.map((row) => row.id));
@@ -63,6 +64,22 @@ export async function saveEventActivities(
   if (registrations.rows.some((row) => removed.includes(row.activity_id))) {
     throw new ConflictException('Kegiatan yang memiliki riwayat peserta tidak dapat dihapus');
   }
+  const coachIds = Array.from(
+    new Set(
+      activities
+        .filter((activity) => !activity.isGuestCoach && Boolean(activity.coachId))
+        .map((activity) => activity.coachId as string),
+    ),
+  );
+  if (coachIds.length > 0) {
+    const validCoaches = await client.query<{ id: string }>(
+      "SELECT id FROM app_users WHERE id = ANY($1::uuid[]) AND role = 'coach' AND disabled_at IS NULL",
+      [coachIds],
+    );
+    if (validCoaches.rows.length !== coachIds.length) {
+      throw new BadRequestException('Pelatih yang dipilih tidak aktif atau bukan akun pelatih');
+    }
+  }
   for (const activity of activities) {
     const registration = registrations.rows.find((row) => row.activity_id === activity.id);
     const count = registration?.active ?? 0;
@@ -75,6 +92,9 @@ export async function saveEventActivities(
         prior.local_date !== (activity.localDate ?? defaultDate ?? null))
     ) {
       throw new ConflictException('Jadwal kegiatan yang memiliki peserta tidak dapat diubah');
+    }
+    if (registration && prior && prior.price_idr !== (activity.priceIdr ?? 0)) {
+      throw new ConflictException('Tarif kegiatan yang memiliki peserta tidak dapat diubah');
     }
     if (activity.capacity < count) {
       throw new ConflictException('Kapasitas tidak dapat lebih kecil dari jumlah peserta');

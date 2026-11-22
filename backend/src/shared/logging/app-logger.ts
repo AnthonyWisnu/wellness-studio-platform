@@ -4,8 +4,11 @@ const SENSITIVE_KEY_PATTERN =
 const INLINE_SECRET_PATTERNS: ReadonlyArray<{ pattern: RegExp; replacement: string }> = [
   { pattern: /scrypt\$\d+\$\d+\$\d+\$[0-9a-f]+\$[0-9a-f]+/gi, replacement: '[REDACTED_HASH]' },
   { pattern: /health:v\d+:[^\s'"]+/gi, replacement: '[REDACTED_HEALTH]' },
+  { pattern: /payout:v\d+:[^\s'"]+/gi, replacement: '[REDACTED_PAYOUT]' },
   { pattern: /\b(?:Basic|Bearer)\s+[A-Za-z0-9+/=._-]+/gi, replacement: '[REDACTED_AUTH]' },
   { pattern: /\b(?:SB-)?Mid-server-[A-Za-z0-9._~-]+/g, replacement: '[REDACTED_MIDTRANS_KEY]' },
+  { pattern: /\bre_[A-Za-z0-9_]{12,}\b/g, replacement: '[REDACTED_RESEND_KEY]' },
+  { pattern: /([?&](?:token|access_token|reset_token)=)[^&\s'"]+/gi, replacement: '$1[REDACTED_TOKEN]' },
 ];
 
 export function redactString(input: string): string {
