@@ -170,11 +170,11 @@ export function EventRosterDialog({ event, timezone, onClose, show }: Props) {
                         <button
                           type="button"
                           className="button button-primary"
-                          style={{ padding: '3px 8px', fontSize: '11px' }}
+                          style={{ padding: '6px 12px', fontSize: '12.5px', minHeight: '44px' }}
                           onClick={() => void handleCheckIn(item.ticketCode)}
                           disabled={busy}
                         >
-                          <Check size={12} /> Tandai Hadir
+                          <Check size={14} aria-hidden="true" /> Tandai Hadir
                         </button>
                       ) : (
                         <small style={{ color: item.status === 'attended' ? '#16a34a' : '#475569', fontWeight: 600 }}>

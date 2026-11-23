@@ -19,5 +19,6 @@ export type AdminAccount = {
   permissions?: string[]
   passwordChangeRequired: boolean
   disabledAt?: string | null
+  anonymizedAt?: string | null
   createdAt: string
 }

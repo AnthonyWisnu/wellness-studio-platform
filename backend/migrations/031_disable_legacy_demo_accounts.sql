@@ -1,4 +1,4 @@
--- Migrasi 031 (hardening / DATA-02): Nonaktifkan permanen seluruh akun demo warisan migrasi 014/025
+-- Migrasi 031 (GL-1 / DATA-02): Nonaktifkan permanen seluruh akun demo warisan migrasi 014/025
 -- agar tidak muncul pada daftar pelatih, metrik instruktur aktif, maupun penugasan sesi produksi.
 
 WITH legacy_demo AS (

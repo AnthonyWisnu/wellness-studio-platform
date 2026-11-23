@@ -3,6 +3,14 @@ import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { StudioSettingsService } from '../../shared/studio-settings.service';
 import type { AuthRequest } from '../../shared/security';
+import {
+  archiveFilterSql,
+  isReferencedInSiteContent,
+  notDeletedSql,
+  restoreEntity,
+  softDeleteEntity,
+  type ArchiveFilterMode,
+} from '../../shared/utils/soft-delete';
 import type {
   AdminSessionFilter,
   ClassTypeDto,
@@ -83,8 +91,12 @@ export class CatalogAdminService {
     return this.getPolicies();
   }
 
-  async listClassTypes() {
-    return (await this.db.query('SELECT * FROM class_types ORDER BY created_at DESC')).rows;
+  async listClassTypes(archived: ArchiveFilterMode = 'active') {
+    return (
+      await this.db.query(
+        `SELECT * FROM class_types WHERE ${archiveFilterSql(archived)} ORDER BY created_at DESC`,
+      )
+    ).rows;
   }
 
   async createClassType(b: ClassTypeDto) {
@@ -97,7 +109,10 @@ export class CatalogAdminService {
 
   async changeClassType(id: string, b: ClassTypeDto) {
     return this.db.transaction(async (client) => {
-      const existing = await client.query<{ level: string }>('SELECT level FROM class_types WHERE id=$1 FOR UPDATE', [id]);
+      const existing = await client.query<{ level: string }>(
+        `SELECT level FROM class_types WHERE id=$1 AND ${notDeletedSql()} FOR UPDATE`,
+        [id],
+      );
       if (!existing.rows[0]) throw new BadRequestException('Jenis kelas tidak ditemukan');
       if (existing.rows[0].level !== b.level) {
         const sessions = await client.query('SELECT 1 FROM class_sessions WHERE class_type_id=$1 LIMIT 1', [id]);
@@ -107,7 +122,7 @@ export class CatalogAdminService {
       }
       return (
         await client.query(
-          'UPDATE class_types SET title=$1,category=$2,level=$3,description=$4,duration_minutes=$5,default_capacity=$6,default_price_idr=$7,updated_at=now() WHERE id=$8 RETURNING id',
+          `UPDATE class_types SET title=$1,category=$2,level=$3,description=$4,duration_minutes=$5,default_capacity=$6,default_price_idr=$7,updated_at=now() WHERE id=$8 AND ${notDeletedSql()} RETURNING id`,
           [b.title, b.category, b.level, b.description, b.durationMinutes, b.defaultCapacity, b.defaultPriceIdr, id],
         )
       ).rows[0];
@@ -116,33 +131,70 @@ export class CatalogAdminService {
 
   async setClassTypeStatus(id: string, b: ClassTypeStatusDto) {
     const found = await this.db.query<{ id: string; active: boolean }>(
-      'UPDATE class_types SET active=$1, updated_at=now() WHERE id=$2 RETURNING id, active',
+      `UPDATE class_types SET active=$1, updated_at=now() WHERE id=$2 AND ${notDeletedSql()} RETURNING id, active`,
       [b.active, id],
     );
     if (!found.rows[0]) throw new NotFoundException('Jenis kelas tidak ditemukan');
     return found.rows[0];
   }
 
-  async deleteClassType(id: string) {
+  async deleteClassType(id: string, actorId?: string, req?: AuthRequest) {
     return this.db.transaction(async (client) => {
-      const existing = await client.query('SELECT id FROM class_types WHERE id=$1 FOR UPDATE', [id]);
+      const existing = await client.query<{ id: string; title: string }>(
+        `SELECT id, title FROM class_types WHERE id=$1 AND ${notDeletedSql()} FOR UPDATE`,
+        [id],
+      );
       if (!existing.rows[0]) throw new NotFoundException('Jenis kelas tidak ditemukan');
-      const [sessions, rules] = await Promise.all([
-        client.query('SELECT 1 FROM class_sessions WHERE class_type_id=$1 LIMIT 1', [id]),
-        client.query('SELECT 1 FROM schedule_rules WHERE class_type_id=$1 LIMIT 1', [id]),
+      const [upcomingSessions, activeRules, inSiteContent] = await Promise.all([
+        client.query(
+          `SELECT 1 FROM class_sessions
+           WHERE class_type_id=$1 AND status='scheduled' AND ends_at > now()
+           LIMIT 1`,
+          [id],
+        ),
+        client.query(
+          `SELECT 1 FROM schedule_rules
+           WHERE class_type_id=$1 AND active=true AND (ends_on IS NULL OR ends_on >= current_date)
+           LIMIT 1`,
+          [id],
+        ),
+        isReferencedInSiteContent(client, 'featuredClassTypeIds', id),
       ]);
-      if (sessions.rowCount || rules.rowCount) {
+      if (upcomingSessions.rowCount || activeRules.rowCount) {
         throw new ConflictException(
-          'Jenis kelas sudah digunakan pada sesi atau jadwal berulang. Nonaktifkan jenis kelas agar riwayat tetap terjaga.',
+          'Jenis kelas masih digunakan pada sesi mendatang atau jadwal berulang aktif. Selesaikan atau hapus jadwal aktifnya terlebih dahulu.',
         );
       }
-      await client.query('DELETE FROM class_types WHERE id=$1', [id]);
-      return { deleted: true, id };
+      if (inSiteContent) {
+        throw new ConflictException(
+          'Jenis kelas masih ditampilkan sebagai unggulan di Konten Publik. Hapus dari Konten Publik terlebih dahulu.',
+        );
+      }
+      await softDeleteEntity(client, {
+        entity: 'class_types',
+        id,
+        actorId,
+        audit: this.audit,
+        req,
+        metadata: { title: existing.rows[0].title },
+      });
+      return { deleted: true, archived: true, id };
     });
   }
 
-  async listPackages() {
-    return (await this.db.query('SELECT * FROM package_options ORDER BY duration_months')).rows;
+  async restoreClassType(id: string, actorId?: string, req?: AuthRequest) {
+    return this.db.transaction(async (client) => {
+      await restoreEntity(client, { entity: 'class_types', id, actorId, audit: this.audit, req });
+      return { restored: true, id };
+    });
+  }
+
+  async listPackages(archived: ArchiveFilterMode = 'active') {
+    return (
+      await this.db.query(
+        `SELECT * FROM package_options WHERE ${archiveFilterSql(archived)} ORDER BY duration_months`,
+      )
+    ).rows;
   }
 
   async createPackage(b: PackageDto) {
@@ -161,25 +213,55 @@ export class CatalogAdminService {
 
   async changePackage(id: string, b: PackageChangeDto) {
     const found = await this.db.query(
-      'UPDATE package_options SET price_idr=$1,active=$2 WHERE id=$3 RETURNING id,price_idr AS "priceIdr",active',
+      `UPDATE package_options SET price_idr=$1,active=$2 WHERE id=$3 AND ${notDeletedSql()} RETURNING id,price_idr AS "priceIdr",active`,
       [b.priceIdr, b.active, id],
     );
     if (!found.rows[0]) throw new BadRequestException('Pilihan paket tidak ditemukan');
     return found.rows[0];
   }
 
-  async deletePackage(id: string) {
+  async deletePackage(id: string, actorId?: string, req?: AuthRequest) {
     return this.db.transaction(async (client) => {
-      const existing = await client.query('SELECT id FROM package_options WHERE id=$1 FOR UPDATE', [id]);
+      const existing = await client.query<{ id: string; duration_months: number }>(
+        `SELECT id, duration_months FROM package_options WHERE id=$1 AND ${notDeletedSql()} FOR UPDATE`,
+        [id],
+      );
       if (!existing.rows[0]) throw new NotFoundException('Pilihan paket tidak ditemukan');
-      const used = await client.query('SELECT 1 FROM package_purchases WHERE package_option_id=$1 LIMIT 1', [id]);
-      if (used.rowCount) {
+      const [pendingPurchase, inSiteContent] = await Promise.all([
+        client.query(
+          `SELECT 1 FROM package_purchases
+           WHERE package_option_id=$1 AND status='pending_payment' AND (expires_at IS NULL OR expires_at > now())
+           LIMIT 1`,
+          [id],
+        ),
+        isReferencedInSiteContent(client, 'featuredPackageOptionIds', id),
+      ]);
+      if (pendingPurchase.rowCount) {
         throw new ConflictException(
-          'Paket sudah memiliki riwayat pembelian pelanggan. Sembunyikan paket melalui tombol Ubah agar data transaksi tetap utuh.',
+          'Paket sedang memiliki transaksi pembelian yang menunggu pembayaran. Tunggu hingga selesai atau kedaluwarsa.',
         );
       }
-      await client.query('DELETE FROM package_options WHERE id=$1', [id]);
-      return { deleted: true, id };
+      if (inSiteContent) {
+        throw new ConflictException(
+          'Paket masih ditampilkan sebagai unggulan di Konten Publik. Hapus dari Konten Publik terlebih dahulu.',
+        );
+      }
+      await softDeleteEntity(client, {
+        entity: 'package_options',
+        id,
+        actorId,
+        audit: this.audit,
+        req,
+        metadata: { durationMonths: existing.rows[0].duration_months },
+      });
+      return { deleted: true, archived: true, id };
+    });
+  }
+
+  async restorePackage(id: string, actorId?: string, req?: AuthRequest) {
+    return this.db.transaction(async (client) => {
+      await restoreEntity(client, { entity: 'package_options', id, actorId, audit: this.audit, req });
+      return { restored: true, id };
     });
   }
 
@@ -210,7 +292,7 @@ export class CatalogAdminService {
       `INSERT INTO class_sessions (class_type_id,coach_id,local_date,starts_at,ends_at,capacity,price_idr)
        SELECT t.id,u.id,$3::date,($3::date + $4::time) AT TIME ZONE st.timezone,(($3::date + $4::time) AT TIME ZONE st.timezone) + t.duration_minutes * interval '1 minute',$5,$6
        FROM class_types t JOIN app_users u ON u.id=$2 AND u.role='coach' AND u.disabled_at IS NULL CROSS JOIN studio st
-       WHERE t.id=$1 AND t.active=true AND st.id=1 RETURNING id`,
+       WHERE t.id=$1 AND t.active=true AND ${notDeletedSql('t')} AND st.id=1 RETURNING id`,
       [b.classTypeId, b.coachId, b.localDate, b.localStartTime, b.capacity, b.priceIdr],
     );
     if (!result.rows[0]) throw new BadRequestException('Jenis kelas (aktif) atau pelatih tidak valid');
@@ -235,7 +317,7 @@ export class CatalogAdminService {
          SET class_type_id=t.id,coach_id=u.id,local_date=$3::date,starts_at=($3::date+$4::time) AT TIME ZONE st.timezone,
              ends_at=(($3::date+$4::time) AT TIME ZONE st.timezone)+t.duration_minutes*interval '1 minute',capacity=$5,price_idr=$6
          FROM class_types t JOIN app_users u ON u.id=$2 AND u.role='coach' AND u.disabled_at IS NULL CROSS JOIN studio st
-         WHERE s.id=$7 AND t.id=$1 AND t.active=true AND st.id=1 RETURNING s.id`,
+         WHERE s.id=$7 AND t.id=$1 AND t.active=true AND ${notDeletedSql('t')} AND st.id=1 RETURNING s.id`,
         [b.classTypeId, b.coachId, b.localDate, b.localStartTime, b.capacity, b.priceIdr, id],
       );
       if (!changed.rows[0]) throw new BadRequestException('Jenis kelas (aktif) atau pelatih tidak valid');
@@ -243,7 +325,7 @@ export class CatalogAdminService {
     });
   }
 
-  async deleteSession(id: string) {
+  async deleteSession(id: string, actorId?: string, req?: AuthRequest) {
     return this.db.transaction(async (client) => {
       const existing = await client.query<{ id: string; status: string; ended?: boolean }>(
         'SELECT id, status, (ends_at <= now()) AS ended FROM class_sessions WHERE id=$1 FOR UPDATE',
@@ -263,6 +345,17 @@ export class CatalogAdminService {
         );
       }
       await client.query('DELETE FROM class_sessions WHERE id=$1', [id]);
+      await this.audit.record(
+        {
+          actorId: actorId ?? null,
+          action: 'delete_class_session',
+          resourceType: 'class_session',
+          resourceId: id,
+          metadata: { previousStatus: existing.rows[0].status },
+          req,
+        },
+        client,
+      );
       return { deleted: true, id };
     });
   }
@@ -288,7 +381,7 @@ export class CatalogAdminService {
       const rule = await client.query<{ id: string }>(
         `INSERT INTO schedule_rules (class_type_id,coach_id,iso_weekday,local_start_time,starts_on,ends_on,capacity,price_idr)
          SELECT t.id,u.id,$3,$4::time,$5::date,$6::date,$7,$8
-         FROM class_types t JOIN app_users u ON u.id=$2 AND u.role='coach' AND u.disabled_at IS NULL WHERE t.id=$1 AND t.active=true RETURNING id`,
+         FROM class_types t JOIN app_users u ON u.id=$2 AND u.role='coach' AND u.disabled_at IS NULL WHERE t.id=$1 AND t.active=true AND ${notDeletedSql('t')} RETURNING id`,
         [b.classTypeId, b.coachId, b.isoWeekday, b.localStartTime, b.startsOn, b.endsOn, b.capacity, b.priceIdr],
       );
       if (!rule.rows[0]) throw new BadRequestException('Jenis kelas (aktif) atau pelatih tidak valid');
@@ -387,7 +480,7 @@ export class CatalogAdminService {
     });
   }
 
-  async deleteRule(id: string) {
+  async deleteRule(id: string, actorId?: string, req?: AuthRequest) {
     return this.db.transaction(async (client) => {
       const rule = await client.query('SELECT id FROM schedule_rules WHERE id = $1 FOR UPDATE', [id]);
       if (!rule.rows[0]) throw new BadRequestException('Aturan jadwal tidak ditemukan');
@@ -403,12 +496,27 @@ export class CatalogAdminService {
         );
       }
       const deletedFuture = await client.query(
-        'DELETE FROM class_sessions WHERE schedule_rule_id = $1 AND starts_at >= now()',
+        `DELETE FROM class_sessions
+         WHERE schedule_rule_id = $1
+           AND starts_at >= now()
+           AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = class_sessions.id)
+           AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.session_id = class_sessions.id)`,
         [id],
       );
       await client.query('UPDATE class_sessions SET schedule_rule_id = NULL WHERE schedule_rule_id = $1', [id]);
       await client.query('DELETE FROM schedule_rules WHERE id = $1', [id]);
-      return { deleted: true, futureSessionsRemoved: deletedFuture.rowCount };
+      await this.audit.record(
+        {
+          actorId: actorId ?? null,
+          action: 'delete_schedule_rule',
+          resourceType: 'schedule_rule',
+          resourceId: id,
+          metadata: { futureSessionsRemoved: deletedFuture.rowCount ?? 0 },
+          req,
+        },
+        client,
+      );
+      return { deleted: true, futureSessionsRemoved: deletedFuture.rowCount ?? 0 };
     });
   }
 }

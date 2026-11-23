@@ -1,44 +1,49 @@
 import { ChevronRight, Clock, UserCheck, UsersRound } from 'lucide-react'
 import type { CoachSession } from '../../shared/api'
 import { formatDate, levelName, localDateTime } from '../../shared/format'
+import { isSessionHistory, isSessionOngoing } from './coach-schedule.utils'
 
 type Props = {
   session: CoachSession
   todayStr: string
   timezone: string
+  featured?: boolean
   onOpen: (session: CoachSession) => void
 }
 
-export function CoachSessionCard({ session, todayStr, timezone, onOpen }: Props) {
+export function CoachSessionCard({ session, todayStr, timezone, featured = false, onOpen }: Props) {
   const isToday = session.localDate === todayStr
-  const now = Date.now()
-  const isEnded = new Date(session.endsAt).getTime() < now
-  const isOngoing = now >= new Date(session.startsAt).getTime() && now <= new Date(session.endsAt).getTime()
+  const ongoing = isSessionOngoing(session)
+  const ended = isSessionHistory(session)
 
   const statusTone =
     session.status === 'cancelled'
       ? 'seg-red'
-      : isOngoing
+      : ongoing
         ? 'seg-green'
-        : isEnded
+        : ended
           ? 'seg-ink'
           : 'seg-teal'
 
   const statusLabel =
     session.status === 'cancelled'
       ? 'Dibatalkan'
-      : isOngoing
-        ? 'Berlangsung'
-        : isEnded
+      : ongoing
+        ? 'Sedang berlangsung'
+        : ended
           ? 'Selesai'
           : 'Terjadwal'
 
   const levelTone =
-    session.level === 'beginner' ? 'seg-blue' : session.level === 'intermediate_1' ? 'seg-teal' : 'seg-violet'
+    session.level === 'beginner'
+      ? 'seg-blue'
+      : session.level === 'intermediate_1'
+        ? 'seg-teal'
+        : 'seg-violet'
 
   return (
-    <article className="live-coach-card">
-      <div className="live-coach-card-top">
+    <article className={`coach-session-card${featured ? ' is-featured' : ''}`}>
+      <div className="coach-session-badges">
         <div className="saas-split-badge">
           <span className={`saas-split-segment ${isToday ? 'seg-blue' : 'seg-slate'}`}>
             {isToday
@@ -47,37 +52,40 @@ export function CoachSessionCard({ session, todayStr, timezone, onOpen }: Props)
           </span>
           <span className={`saas-split-segment ${statusTone}`}>{statusLabel}</span>
         </div>
-      </div>
-
-      <div className="live-coach-card-body">
-        <div className="saas-split-badge" style={{ marginBottom: '10px' }}>
+        <div className="saas-split-badge">
           <span className="saas-split-segment seg-ink">{session.category.toUpperCase()}</span>
           <span className={`saas-split-segment ${levelTone}`}>{levelName(session.level)}</span>
         </div>
+      </div>
+
+      <div className="coach-session-body">
         <h3>{session.title}</h3>
-        <div className="live-coach-card-meta">
+        <div className="coach-session-meta">
           <span>
-            <Clock size={13} /> {localDateTime(session.startsAt, timezone)}
+            <Clock size={14} aria-hidden="true" /> {localDateTime(session.startsAt, timezone)}
           </span>
           <span>
-            <UsersRound size={13} /> {session.participantCount} / {session.capacity} murid terdaftar
+            <UsersRound size={14} aria-hidden="true" /> {session.participantCount} / {session.capacity} peserta
           </span>
           {session.participantCount > 0 && (
             <span>
-              <UserCheck size={13} />{' '}
+              <UserCheck size={14} aria-hidden="true" />{' '}
               {session.attendedCount && session.attendedCount > 0
                 ? `${session.attendedCount} / ${session.participantCount} hadir`
-                : 'Belum ada presensi'}
+                : 'Presensi belum tercatat'}
             </span>
           )}
         </div>
       </div>
 
-      <div className="live-coach-card-footer">
-        <button type="button" className="button button-primary full-width" onClick={() => onOpen(session)}>
-          Buka Kelas & Absensi <ChevronRight size={15} />
-        </button>
-      </div>
+      <button
+        type="button"
+        className="button button-primary coach-session-cta"
+        onClick={() => onOpen(session)}
+      >
+        <span>{ongoing ? 'Catat Presensi Sekarang' : 'Buka Peserta & Presensi'}</span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
     </article>
   )
 }

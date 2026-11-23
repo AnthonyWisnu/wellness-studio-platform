@@ -63,24 +63,27 @@ test('lockers: PATCH mendeteksi kode duplikat (23505) dan menolak akun tanpa izi
   );
 });
 
-test('lockers: DELETE menolak jika terisi aktif atau punya riwayat, dan sukses jika bersih', async () => {
+test('lockers: DELETE mengarsipkan loker bersih/ber-riwayat lepas, menolak jika terisi aktif, dan mencatat audit', async () => {
   const scenarios = [
-    { active: 1, history: 1, expectedError: /sedang digunakan member aktif/ },
-    { active: 0, history: 1, expectedError: /sudah memiliki riwayat pemakaian/ },
-    { active: 0, history: 0, expectedError: null },
+    { active: 1, expectedError: /sedang digunakan member aktif/ },
+    { active: 0, expectedError: null },
   ] as const;
 
   for (const scenario of scenarios) {
-    let deleted = false;
+    let archived = false;
+    let audited = false;
     const db = {
       transaction: async (run: (client: unknown) => unknown) =>
         run({
           query: async (sql: string, params: unknown[] = []) => {
-            if (sql.includes('SELECT id FROM lockers')) return { rows: [{ id: params[0] }], rowCount: 1 };
+            if (sql.includes('SELECT id, code FROM lockers')) return { rows: [{ id: params[0], code: 'A-01' }], rowCount: 1 };
             if (sql.includes('released_at IS NULL')) return { rows: [], rowCount: scenario.active };
-            if (sql.includes('FROM locker_assignments')) return { rows: [], rowCount: scenario.history };
-            if (sql.includes('DELETE FROM lockers')) {
-              deleted = true;
+            if (sql.includes('UPDATE lockers SET deleted_at = now()')) {
+              archived = true;
+              return { rows: [{ id: params[0] }], rowCount: 1 };
+            }
+            if (sql.includes('INSERT INTO audit_logs')) {
+              audited = true;
               return { rows: [], rowCount: 1 };
             }
             return { rows: [], rowCount: 0 };
@@ -92,28 +95,37 @@ test('lockers: DELETE menolak jika terisi aktif atau punya riwayat, dan sukses j
     const id = randomUUID();
     if (scenario.expectedError) {
       await assert.rejects(controller.remove(makeReq('admin', ['lockers']), id), scenario.expectedError);
-      assert.equal(deleted, false);
+      assert.equal(archived, false);
     } else {
       const res = await controller.remove(makeReq('admin', ['lockers']), id);
-      assert.deepEqual(res, { deleted: true, id });
-      assert.equal(deleted, true);
+      assert.deepEqual(res, { deleted: true, archived: true, id });
+      assert.equal(archived, true);
+      assert.equal(audited, true);
     }
   }
 });
 
-test('catalog: deleteClassType menolak jika dipakai sesi/aturan dan sukses jika belum dipakai', async () => {
-  const buildService = (sessionCount: number, ruleCount: number) => {
-    let deleted = false;
+test('catalog: deleteClassType mengarsipkan jika bebas jadwal aktif & CMS, menolak jika masih aktif/featured', async () => {
+  const buildService = (opts: { upcomingSessions?: number; activeRules?: number; featuredInCms?: number }) => {
+    let archived = false;
+    let audited = false;
     const db = {
       query: async () => ({ rows: [], rowCount: 0 }),
       transaction: async (run: (client: unknown) => unknown) =>
         run({
           query: async (sql: string, params: unknown[] = []) => {
-            if (sql.includes('FROM class_types WHERE id=$1 FOR UPDATE')) return { rows: [{ id: params[0] }], rowCount: 1 };
-            if (sql.includes('FROM class_sessions')) return { rows: [], rowCount: sessionCount };
-            if (sql.includes('FROM schedule_rules')) return { rows: [], rowCount: ruleCount };
-            if (sql.includes('DELETE FROM class_types')) {
-              deleted = true;
+            if (sql.includes('FROM class_types WHERE id=$1')) {
+              return { rows: [{ id: params[0], title: 'Vinyasa Flow' }], rowCount: 1 };
+            }
+            if (sql.includes('FROM class_sessions')) return { rows: [], rowCount: opts.upcomingSessions ?? 0 };
+            if (sql.includes('FROM schedule_rules')) return { rows: [], rowCount: opts.activeRules ?? 0 };
+            if (sql.includes('FROM site_content')) return { rows: [], rowCount: opts.featuredInCms ?? 0 };
+            if (sql.includes('UPDATE class_types SET deleted_at = now()')) {
+              archived = true;
+              return { rows: [{ id: params[0] }], rowCount: 1 };
+            }
+            if (sql.includes('INSERT INTO audit_logs')) {
+              audited = true;
               return { rows: [], rowCount: 1 };
             }
             return { rows: [], rowCount: 0 };
@@ -122,57 +134,84 @@ test('catalog: deleteClassType menolak jika dipakai sesi/aturan dan sukses jika 
     } as unknown as Db;
     return {
       service: new CatalogAdminService(db, new AuditService(db), new StudioSettingsService(db)),
-      wasDeleted: () => deleted,
+      wasArchived: () => archived,
+      wasAudited: () => audited,
     };
   };
 
-  const blockedBySession = buildService(1, 0);
-  await assert.rejects(blockedBySession.service.deleteClassType(randomUUID()), /sudah digunakan pada sesi/);
-  assert.equal(blockedBySession.wasDeleted(), false);
+  const blockedBySession = buildService({ upcomingSessions: 1 });
+  await assert.rejects(blockedBySession.service.deleteClassType(randomUUID()), /sesi mendatang atau jadwal berulang/);
+  assert.equal(blockedBySession.wasArchived(), false);
 
-  const clean = buildService(0, 0);
+  const blockedByCms = buildService({ featuredInCms: 1 });
+  await assert.rejects(blockedByCms.service.deleteClassType(randomUUID()), /Konten Publik/);
+  assert.equal(blockedByCms.wasArchived(), false);
+
+  const clean = buildService({});
   const id = randomUUID();
-  const res = await clean.service.deleteClassType(id);
-  assert.deepEqual(res, { deleted: true, id });
-  assert.equal(clean.wasDeleted(), true);
+  const res = await clean.service.deleteClassType(id, randomUUID());
+  assert.deepEqual(res, { deleted: true, archived: true, id });
+  assert.equal(clean.wasArchived(), true);
+  assert.equal(clean.wasAudited(), true);
 });
 
-test('catalog: deletePackage dan deleteSession melindungi data riwayat dan mengizinkan hapus data kosong', async () => {
-  const makeCatalog = (opts: { purchaseCount?: number; sessionStatus?: string; bookingCount?: number; attendanceCount?: number }) => {
-    let deletedSql = '';
+test('catalog: deletePackage (soft delete) dan deleteSession (hard delete A2) melindungi transaksi aktif', async () => {
+  const makeCatalog = (opts: {
+    pendingPurchaseCount?: number;
+    featuredInCms?: number;
+    sessionStatus?: string;
+    bookingCount?: number;
+    attendanceCount?: number;
+  }) => {
+    let mutatedSql = '';
     const db = {
       query: async () => ({ rows: [], rowCount: 0 }),
       transaction: async (run: (client: unknown) => unknown) =>
         run({
           query: async (sql: string, params: unknown[] = []) => {
-            if (sql.startsWith('DELETE FROM')) {
-              deletedSql = sql;
-              return { rows: [], rowCount: 1 };
+            if (sql.startsWith('DELETE FROM') || sql.includes('SET deleted_at = now()')) {
+              mutatedSql = sql;
+              return { rows: [{ id: params[0] }], rowCount: 1 };
             }
-            if (sql.includes('FROM package_options')) return { rows: [{ id: params[0] }], rowCount: 1 };
-            if (sql.includes('FROM package_purchases')) return { rows: [], rowCount: opts.purchaseCount ?? 0 };
+            if (sql.includes('FROM package_options')) {
+              return { rows: [{ id: params[0], duration_months: 3 }], rowCount: 1 };
+            }
+            if (sql.includes('FROM package_purchases')) {
+              return { rows: [], rowCount: opts.pendingPurchaseCount ?? 0 };
+            }
+            if (sql.includes('FROM site_content')) {
+              return { rows: [], rowCount: opts.featuredInCms ?? 0 };
+            }
             if (sql.includes('FROM class_sessions WHERE id=$1 FOR UPDATE')) {
               return { rows: [{ id: params[0], status: opts.sessionStatus ?? 'scheduled' }], rowCount: 1 };
             }
             if (sql.includes('FROM bookings')) return { rows: [], rowCount: opts.bookingCount ?? 0 };
             if (sql.includes('FROM attendance')) return { rows: [], rowCount: opts.attendanceCount ?? 0 };
+            if (sql.includes('INSERT INTO audit_logs')) return { rows: [], rowCount: 1 };
             return { rows: [], rowCount: 0 };
           },
         }),
     } as unknown as Db;
     return {
       service: new CatalogAdminService(db, new AuditService(db), new StudioSettingsService(db)),
-      getDeletedSql: () => deletedSql,
+      getMutatedSql: () => mutatedSql,
     };
   };
 
-  const usedPkg = makeCatalog({ purchaseCount: 1 });
-  await assert.rejects(usedPkg.service.deletePackage(randomUUID()), /riwayat pembelian/);
+  const pendingPkg = makeCatalog({ pendingPurchaseCount: 1 });
+  await assert.rejects(pendingPkg.service.deletePackage(randomUUID()), /menunggu pembayaran/);
 
-  const freePkg = makeCatalog({ purchaseCount: 0 });
+  const cmsPkg = makeCatalog({ featuredInCms: 1 });
+  await assert.rejects(cmsPkg.service.deletePackage(randomUUID()), /Konten Publik/);
+
+  const freePkg = makeCatalog({});
   const pkgId = randomUUID();
-  assert.deepEqual(await freePkg.service.deletePackage(pkgId), { deleted: true, id: pkgId });
-  assert.match(freePkg.getDeletedSql(), /DELETE FROM package_options/);
+  assert.deepEqual(await freePkg.service.deletePackage(pkgId, randomUUID()), {
+    deleted: true,
+    archived: true,
+    id: pkgId,
+  });
+  assert.match(freePkg.getMutatedSql(), /UPDATE package_options SET deleted_at = now\(\)/);
 
   const finishedSession = makeCatalog({ sessionStatus: 'finished' });
   await assert.rejects(finishedSession.service.deleteSession(randomUUID()), /sudah selesai/);
@@ -182,8 +221,8 @@ test('catalog: deletePackage dan deleteSession melindungi data riwayat dan mengi
 
   const emptySession = makeCatalog({ sessionStatus: 'cancelled', bookingCount: 0, attendanceCount: 0 });
   const sessionId = randomUUID();
-  assert.deepEqual(await emptySession.service.deleteSession(sessionId), { deleted: true, id: sessionId });
-  assert.match(emptySession.getDeletedSql(), /DELETE FROM class_sessions/);
+  assert.deepEqual(await emptySession.service.deleteSession(sessionId, randomUUID()), { deleted: true, id: sessionId });
+  assert.match(emptySession.getMutatedSql(), /DELETE FROM class_sessions/);
 });
 
 test('accounts: PATCH profil akun hanya untuk superadmin, mencatat audit, dan menolak email duplikat', async () => {

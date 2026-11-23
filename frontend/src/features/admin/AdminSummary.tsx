@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
-import { LockKeyhole, QrCode, Tent } from 'lucide-react'
-import { api, type Actor, type AdminSession, type ExecutiveMetricsResponse } from '../../shared/api'
+import { FileEdit, LockKeyhole, QrCode, Settings2, Tent, Users } from 'lucide-react'
+import type { Actor, AdminSession } from '../../shared/api'
 import type { AdminTab } from './admin-types'
 import { AdminFinanceWidget } from './summary/AdminFinanceWidget'
 import { AdminUpcomingSessionsWidget } from './summary/AdminUpcomingSessionsWidget'
@@ -20,6 +19,13 @@ type Props = {
   cancelStudioSession: (id: string) => void
 }
 
+function formatTimezoneLabel(tz: string): string {
+  if (tz === 'Asia/Makassar') return 'WITA (Asia/Makassar)'
+  if (tz === 'Asia/Jakarta') return 'WIB (Asia/Jakarta)'
+  if (tz === 'Asia/Jayapura') return 'WIT (Asia/Jayapura)'
+  return tz
+}
+
 export function AdminSummary({
   actor,
   adminTab,
@@ -29,32 +35,48 @@ export function AdminSummary({
   go,
   cancelStudioSession,
 }: Props) {
-  const [finMetrics, setFinMetrics] = useState<ExecutiveMetricsResponse | null>(null)
+  if (adminTab !== 'sessions') return null
+
   const perms = actor?.permissions ?? []
   const isSuper = actor?.role === 'superadmin'
   const isLegacyFinance = actor?.role === 'finance'
 
-  const showFrontDesk = isSuper || perms.includes('front_desk') || perms.includes('lockers')
+  const canFrontDesk = isSuper || perms.includes('front_desk')
+  const canLockers = isSuper || perms.includes('lockers')
+  const showFrontDesk = canFrontDesk || canLockers
   const showClasses = isSuper || perms.includes('classes_schedule')
   const showEvents = isSuper || perms.includes('community_events')
-  const showFinance =
-    isSuper || isLegacyFinance || perms.includes('finance_reports') || perms.includes('finance_payouts')
+  const canFinanceReports = isSuper || isLegacyFinance || perms.includes('finance_reports')
+  const canFinancePayouts = isSuper || isLegacyFinance || perms.includes('finance_payouts')
+  const showFinance = canFinanceReports || canFinancePayouts
 
-  useEffect(() => {
-    if (!isSuper || adminTab !== 'sessions') return
-    let active = true
-    void (async () => {
-      try {
-        const res = await api<ExecutiveMetricsResponse>('/admin/executive-metrics')
-        if (active) setFinMetrics(res)
-      } catch {
-        // Biarkan jika gagal
-      }
-    })()
-    return () => { active = false }
-  }, [isSuper, adminTab])
+  const shortcuts: Array<{ label: string; desc: string; path: string; icon: typeof Settings2 }> = []
+  if (isSuper || perms.includes('studio_policy')) {
+    shortcuts.push({
+      label: 'Aturan Studio',
+      desc: 'Kelola jendela jadwal, batas booking, kuota, dan fitur loker.',
+      path: '/dashboard/policy',
+      icon: Settings2,
+    })
+  }
+  if (isSuper || perms.includes('studio_content')) {
+    shortcuts.push({
+      label: 'Konten Publik',
+      desc: 'Atur profil studio, halaman publik, galeri, dan pustaka gambar.',
+      path: '/dashboard/content',
+      icon: FileEdit,
+    })
+  }
+  if (isSuper || perms.includes('staff_management')) {
+    shortcuts.push({
+      label: 'Manajemen Akun',
+      desc: 'Kelola akun staf, pelatihan, hak akses modular, dan reset sandi.',
+      path: '/dashboard/accounts',
+      icon: Users,
+    })
+  }
 
-  if (adminTab !== 'sessions') return null
+  const hasAnyOperationalWidget = showFrontDesk || showFinance || showEvents || showClasses
 
   return (
     <div className="admin-adaptive-dashboard">
@@ -62,18 +84,18 @@ export function AdminSummary({
         <section className="card widget-card">
           <div className="card-head">
             <div>
-              <h3>Workstation Meja Depan & Loker</h3>
-              <p>Operasional penyambutan kedatangan tamu studio hari ini.</p>
+              <h3>Meja Depan & Loker</h3>
+              <p>Operasional penyambutan kedatangan peserta studio hari ini.</p>
             </div>
             <div className="widget-actions">
-              {(isSuper || perms.includes('front_desk')) && (
-                <button className="button button-primary" onClick={() => go?.('/dashboard/attendance')}>
-                  <QrCode size={14} /> Scan Tiket Lobi
+              {canFrontDesk && (
+                <button type="button" className="button button-primary" onClick={() => go?.('/dashboard/attendance')}>
+                  <QrCode size={15} aria-hidden="true" /> Verifikasi Tiket
                 </button>
               )}
-              {(isSuper || perms.includes('lockers')) && (
-                <button className="button button-outline" onClick={() => go?.('/dashboard/lockers')}>
-                  <LockKeyhole size={14} /> Matriks Loker
+              {canLockers && (
+                <button type="button" className="button button-outline" onClick={() => go?.('/dashboard/lockers')}>
+                  <LockKeyhole size={15} aria-hidden="true" /> Kelola Loker
                 </button>
               )}
             </div>
@@ -82,42 +104,41 @@ export function AdminSummary({
             <div className="metric-card">
               <span className="metric-label">Kelas Hari Ini</span>
               <strong className="metric-value">{summary?.todayCount ?? 0}</strong>
-              <span className="metric-hint">Sesi aktif berjalan</span>
+              <span className="metric-hint">Sesi aktif terjadwal</span>
             </div>
             <div className="metric-card">
               <span className="metric-label">Pelatih Bertugas</span>
               <strong className="metric-value">{summary?.coachCount ?? 0}</strong>
-              <span className="metric-hint">Instruktur terdaftar</span>
+              <span className="metric-hint">Instruktur terjadwal</span>
             </div>
             <div className="metric-card">
-              <span className="metric-label">Status Terminal</span>
-              <strong className="metric-value" style={{ fontSize: '18px' }}>Siap Layani Tamu</strong>
-              <span className="metric-hint positive">Waktu Makassar (WITA)</span>
+              <span className="metric-label">Zona Waktu Studio</span>
+              <strong className="metric-value" style={{ fontSize: '17px' }}>Siap Melayani</strong>
+              <span className="metric-hint positive">{formatTimezoneLabel(timezone)}</span>
             </div>
           </div>
         </section>
       )}
 
-      {showFinance && <AdminFinanceWidget isSuper={isSuper} finMetrics={finMetrics} go={go} />}
+      {showFinance && (
+        <AdminFinanceWidget
+          canReports={canFinanceReports}
+          canPayouts={canFinancePayouts}
+          go={go}
+        />
+      )}
 
       {showEvents && (
         <section className="card widget-card">
           <div className="card-head">
             <div>
-              <h3>Event Komunitas & Outreach</h3>
-              <p>Pelaksanaan kegiatan luar studio untuk akuisisi calon member baru.</p>
+              <h3>Event Komunitas</h3>
+              <p>Kelola agenda kegiatan luar studio, brosur QR, dan roster peserta.</p>
             </div>
             <div className="widget-actions">
-              <button className="button button-outline" onClick={() => go?.('/dashboard/events')}>
-                <Tent size={14} /> Kelola Event Komunitas
+              <button type="button" className="button button-outline" onClick={() => go?.('/dashboard/events')}>
+                <Tent size={15} aria-hidden="true" /> Kelola Event
               </button>
-            </div>
-          </div>
-          <div className="metrics-grid">
-            <div className="metric-card">
-              <span className="metric-label">Agenda Outdoor</span>
-              <strong className="metric-value">Aktif</strong>
-              <span className="metric-hint positive">Brosur dan registrasi publik terbuka</span>
             </div>
           </div>
         </section>
@@ -127,10 +148,40 @@ export function AdminSummary({
         <AdminUpcomingSessionsWidget
           upcoming={summary?.sessions ?? []}
           timezone={timezone}
+          canFrontDesk={canFrontDesk}
           busy={busy}
           go={go}
           onCancelSession={(id) => void cancelStudioSession(id)}
         />
+      )}
+
+      {shortcuts.length > 0 && (
+        <section className="card widget-card">
+          <div className="card-head">
+            <div>
+              <h3>{hasAnyOperationalWidget ? 'Modul Administrasi & Pengaturan' : 'Ruang Kerja Anda'}</h3>
+              <p>Akses cepat menuju modul yang ditetapkan pada hak akses akun Anda.</p>
+            </div>
+          </div>
+          <div className="metrics-grid">
+            {shortcuts.map((item) => {
+              const Icon = item.icon
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  className="metric-card admin-shortcut-card"
+                  onClick={() => go?.(item.path)}
+                >
+                  <span className="metric-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <Icon size={15} aria-hidden="true" /> {item.label}
+                  </span>
+                  <span className="metric-hint">{item.desc}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
       )}
     </div>
   )

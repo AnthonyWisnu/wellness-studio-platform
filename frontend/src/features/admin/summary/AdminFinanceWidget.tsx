@@ -1,61 +1,52 @@
-import { Wallet } from 'lucide-react'
-import type { ExecutiveMetricsResponse } from '../../../shared/api'
-import { money } from '../../../shared/format'
+import { ArrowRightLeft, FileSpreadsheet, Wallet } from 'lucide-react'
 
 type Props = {
-  isSuper: boolean
-  finMetrics: ExecutiveMetricsResponse | null
+  canReports: boolean
+  canPayouts: boolean
   go?: (path: string) => void
 }
 
-export function AdminFinanceWidget({ isSuper, finMetrics, go }: Props) {
+export function AdminFinanceWidget({ canReports, canPayouts, go }: Props) {
   return (
     <section className="card widget-card">
       <div className="card-head">
         <div>
-          <h3>Ikhtisar Finansial & Kas Studio</h3>
-          <p>Pemantauan omzet penjualan, transaksi berhasil, dan permohonan penarikan saldo.</p>
+          <h3>Keuangan & Kas Studio</h3>
+          <p>Akses laporan transaksi, ekspor CSV, mutasi dompet, dan verifikasi pencairan sesuai izin Anda.</p>
         </div>
         <div className="widget-actions">
-          <button className="button button-primary" onClick={() => go?.('/dashboard/finance')}>
-            <Wallet size={14} /> Laporan Transaksi
+          <button type="button" className="button button-primary" onClick={() => go?.('/dashboard/finance')}>
+            <Wallet size={15} aria-hidden="true" /> Buka Laporan Keuangan
           </button>
         </div>
       </div>
-      {!isSuper ? (
-        <p>Buka laporan untuk melihat transaksi, mutasi wallet, dan pengajuan penarikan sesuai izin Anda.</p>
-      ) : (
-        <div className="metrics-grid">
-          <div className="metric-card">
-            <span className="metric-label">Omzet Bulan Berjalan</span>
-            <strong className="metric-value">{finMetrics ? money(finMetrics.monthlyRevenueIdr) : '...'}</strong>
-            <span className="metric-hint positive">
-              {finMetrics ? `${finMetrics.monthlyTransactionsCount} transaksi sukses` : 'Memuat data...'}
+
+      <div className="metrics-grid">
+        {canReports && (
+          <button
+            type="button"
+            className="metric-card admin-shortcut-card"
+            onClick={() => go?.('/dashboard/finance')}
+          >
+            <span className="metric-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <FileSpreadsheet size={15} aria-hidden="true" /> Transaksi & CSV
             </span>
-          </div>
-          <div className="metric-card">
-            <span className="metric-label">Antrean Tarik Saldo</span>
-            <strong className="metric-value">
-              {finMetrics ? `${finMetrics.pendingPayoutCount} pengajuan` : '...'}
-            </strong>
-            <span className="metric-hint">
-              {finMetrics ? `Total: ${money(finMetrics.pendingPayoutAmountIdr)}` : 'Memuat data...'}
+            <span className="metric-hint">Audit pembayaran Midtrans, booking kelas, dan saldo dompet member.</span>
+          </button>
+        )}
+        {canPayouts && (
+          <button
+            type="button"
+            className="metric-card admin-shortcut-card"
+            onClick={() => go?.('/dashboard/finance')}
+          >
+            <span className="metric-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <ArrowRightLeft size={15} aria-hidden="true" /> Antrean Pencairan
             </span>
-          </div>
-          <div className="metric-card">
-            <span className="metric-label">Total Saldo Dompet Member</span>
-            <strong className="metric-value">
-              {finMetrics ? money(finMetrics.totalWalletLiabilityIdr) : '...'}
-            </strong>
-            <span className="metric-hint">Kewajiban deposit member</span>
-          </div>
-          <div className="metric-card">
-            <span className="metric-label">Gateway Pembayaran</span>
-            <strong className="metric-value" style={{ fontSize: '18px' }}>Midtrans</strong>
-            <span className="metric-hint positive">Pembayaran daring aktif</span>
-          </div>
-        </div>
-      )}
+            <span className="metric-hint">Verifikasi pengajuan tarik saldo dan unggah bukti transfer bank.</span>
+          </button>
+        )}
+      </div>
     </section>
   )
 }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
-import { normalizeIdempotencyKey } from '../../shared/validators/input-helpers';
+import { escapeLike, normalizeIdempotencyKey } from '../../shared/validators/input-helpers';
 import type { Actor, AuthRequest } from '../../shared/security';
 import {
   deleteMediaFile,
@@ -212,11 +212,45 @@ export class WithdrawalService {
     return { mimeType: found.rows[0].mime_type, bytes };
   }
 
+  async getWithdrawalSummary() {
+    const res = await this.db.query<{
+      pendingCount: number;
+      pendingAmountIdr: string;
+      completedCount: number;
+      completedAmountIdr: string;
+      rejectedCount: number;
+      rejectedAmountIdr: string;
+    }>(
+      `SELECT
+         COUNT(*) FILTER (WHERE status = 'pending')::int AS "pendingCount",
+         COALESCE(SUM(amount_idr) FILTER (WHERE status = 'pending'), 0)::text AS "pendingAmountIdr",
+         COUNT(*) FILTER (WHERE status = 'completed')::int AS "completedCount",
+         COALESCE(SUM(amount_idr) FILTER (WHERE status = 'completed'), 0)::text AS "completedAmountIdr",
+         COUNT(*) FILTER (WHERE status = 'rejected')::int AS "rejectedCount",
+         COALESCE(SUM(amount_idr) FILTER (WHERE status = 'rejected'), 0)::text AS "rejectedAmountIdr"
+       FROM wallet_withdrawals`,
+    );
+    const row = res.rows[0];
+    return {
+      pendingCount: Number(row?.pendingCount ?? 0),
+      pendingAmountIdr: Number(row?.pendingAmountIdr ?? 0),
+      completedCount: Number(row?.completedCount ?? 0),
+      completedAmountIdr: Number(row?.completedAmountIdr ?? 0),
+      rejectedCount: Number(row?.rejectedCount ?? 0),
+      rejectedAmountIdr: Number(row?.rejectedAmountIdr ?? 0),
+    };
+  }
+
   async listAdminWithdrawals(caller: Actor, filter: WithdrawalFilterDto, req?: AuthRequest) {
+    if (filter.from && filter.to && filter.from > filter.to) {
+      throw new BadRequestException('Tanggal awal tidak boleh setelah tanggal akhir');
+    }
     const canProcessPayouts =
       caller.role === 'superadmin' ||
       caller.role === 'finance' ||
       (caller.role === 'admin' && (caller.permissions ?? []).includes('finance_payouts'));
+    const q = filter.q?.trim() ? escapeLike(filter.q.trim()) : null;
+    const hasExtendedFilters = Boolean(q || filter.from || filter.to);
 
     const rows = await this.db.query<{
       id: string;
@@ -236,31 +270,60 @@ export class WithdrawalService {
       reviewedAt: Date | null;
       proofMediaId: string | null;
     }>(
-      `SELECT w.id, w.customer_id AS "customerId", u.full_name AS "customerName",
-              u.email AS "customerEmail", w.amount_idr AS "amountIdr",
-              w.destination_type AS "destinationType", w.provider_code AS "providerCode",
-              w.account_number AS "accountNumber", w.account_number_last4 AS "accountNumberLast4",
-              w.account_name AS "accountName",
-              w.status, w.transfer_ref_note AS "transferRefNote",
-              w.rejected_reason AS "rejectedReason", w.created_at AS "createdAt",
-              w.reviewed_at AS "reviewedAt",
-              m.id AS "proofMediaId"
-       FROM wallet_withdrawals w
-       JOIN app_users u ON u.id = w.customer_id
-       LEFT JOIN media_assets m ON m.id = w.transfer_proof_media_id
-       WHERE ($1::text IS NULL OR w.status = $1)
-       ORDER BY CASE WHEN w.status = 'pending' THEN 0 ELSE 1 END, w.created_at DESC
-       LIMIT 100`,
-      [filter.status ?? null],
+      hasExtendedFilters
+        ? `SELECT w.id, w.customer_id AS "customerId", u.full_name AS "customerName",
+                  u.email AS "customerEmail", w.amount_idr AS "amountIdr",
+                  w.destination_type AS "destinationType", w.provider_code AS "providerCode",
+                  w.account_number AS "accountNumber", w.account_number_last4 AS "accountNumberLast4",
+                  w.account_name AS "accountName",
+                  w.status, w.transfer_ref_note AS "transferRefNote",
+                  w.rejected_reason AS "rejectedReason", w.created_at AS "createdAt",
+                  w.reviewed_at AS "reviewedAt",
+                  m.id AS "proofMediaId"
+           FROM wallet_withdrawals w
+           JOIN app_users u ON u.id = w.customer_id
+           LEFT JOIN media_assets m ON m.id = w.transfer_proof_media_id
+           CROSS JOIN studio st
+           WHERE st.id = 1
+             AND ($1::text IS NULL OR w.status = $1)
+             AND ($2::text IS NULL
+               OR u.full_name ILIKE '%'||$2||'%' ESCAPE '\\'
+               OR u.email::text ILIKE '%'||$2||'%' ESCAPE '\\'
+               OR COALESCE(w.transfer_ref_note,'') ILIKE '%'||$2||'%' ESCAPE '\\')
+             AND ($3::date IS NULL OR (w.created_at AT TIME ZONE st.timezone)::date >= $3::date)
+             AND ($4::date IS NULL OR (w.created_at AT TIME ZONE st.timezone)::date <= $4::date)
+           ORDER BY CASE WHEN w.status = 'pending' THEN 0 ELSE 1 END, w.created_at DESC
+           LIMIT 100`
+        : `SELECT w.id, w.customer_id AS "customerId", u.full_name AS "customerName",
+                  u.email AS "customerEmail", w.amount_idr AS "amountIdr",
+                  w.destination_type AS "destinationType", w.provider_code AS "providerCode",
+                  w.account_number AS "accountNumber", w.account_number_last4 AS "accountNumberLast4",
+                  w.account_name AS "accountName",
+                  w.status, w.transfer_ref_note AS "transferRefNote",
+                  w.rejected_reason AS "rejectedReason", w.created_at AS "createdAt",
+                  w.reviewed_at AS "reviewedAt",
+                  m.id AS "proofMediaId"
+           FROM wallet_withdrawals w
+           JOIN app_users u ON u.id = w.customer_id
+           LEFT JOIN media_assets m ON m.id = w.transfer_proof_media_id
+           WHERE ($1::text IS NULL OR w.status = $1)
+           ORDER BY CASE WHEN w.status = 'pending' THEN 0 ELSE 1 END, w.created_at DESC
+           LIMIT 100`,
+      hasExtendedFilters
+        ? [filter.status ?? null, q, filter.from ?? null, filter.to ?? null]
+        : [filter.status ?? null],
     );
 
     const decryptedIds: string[] = [];
     const mapped = rows.rows.map(({ accountNumber, accountNumberLast4, proofMediaId, ...row }) => {
-      const shouldDecrypt = canProcessPayouts && row.status === 'pending';
+      const isAnonymized = accountNumber === 'ANONYMIZED';
+      const shouldDecrypt = canProcessPayouts && row.status === 'pending' && !isAnonymized;
       if (shouldDecrypt) decryptedIds.push(row.id);
-      const visibleAccount = shouldDecrypt
-        ? decryptPayoutAccount(accountNumber, row.customerId)
-        : maskAccountNumber(accountNumberLast4 || decryptPayoutAccount(accountNumber, row.customerId));
+      const visibleAccount = isAnonymized
+        ? 'Dianonimkan'
+        : shouldDecrypt
+          ? decryptPayoutAccount(accountNumber, row.customerId)
+          : maskAccountNumber(accountNumberLast4 || decryptPayoutAccount(accountNumber, row.customerId));
       return {
         ...row,
         accountNumber: visibleAccount,

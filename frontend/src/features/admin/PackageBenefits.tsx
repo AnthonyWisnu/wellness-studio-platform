@@ -1,4 +1,5 @@
 import { Check, ExternalLink, RotateCcw, Save } from 'lucide-react'
+import { useConfirm } from '../../shared/confirm-context'
 import { errorMessage } from '../../shared/errors'
 import { MembershipComparisonEditor } from './package-benefits/MembershipComparisonEditor'
 import { usePackageBenefits } from './package-benefits/usePackageBenefits'
@@ -6,6 +7,7 @@ import { usePackageBenefits } from './package-benefits/usePackageBenefits'
 type Props = { show: (message: string) => void; onPublished: () => void }
 
 export function PackageBenefits({ show, onPublished }: Props) {
+  const confirm = useConfirm()
   const state = usePackageBenefits(show, onPublished)
   const hasUnpublished = Boolean(
     state.draft && state.draft.draftVersion !== state.draft.publishedVersion,
@@ -110,9 +112,18 @@ export function PackageBenefits({ show, onPublished }: Props) {
                   type="button"
                   className="button button-text"
                   disabled={state.busy}
-                  onClick={() => void state.load()}
+                  onClick={() => {
+                    void confirm({
+                      title: 'Batalkan perubahan yang belum disimpan?',
+                      description: 'Seluruh perubahan draf perbandingan membership yang belum disimpan akan dikembalikan.',
+                      confirmLabel: 'Batalkan perubahan',
+                      tone: 'danger',
+                    }).then((ok) => {
+                      if (ok) void state.load()
+                    })
+                  }}
                 >
-                  <RotateCcw size={14} /> Batalkan Perubahan
+                  <RotateCcw size={14} aria-hidden="true" /> Batalkan Perubahan
                 </button>
               )}
             </div>

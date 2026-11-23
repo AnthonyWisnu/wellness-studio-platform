@@ -19,7 +19,18 @@ export class AttendanceService {
   async coachSessions(coachId: string, date?: string) {
     return (
       await this.db.query(
-        `SELECT s.id,s.local_date::text AS "localDate",s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.status,s.capacity,t.title,t.level,t.category,(SELECT count(*)::int FROM bookings b WHERE b.session_id=s.id AND b.status='confirmed') AS "participantCount",(SELECT count(*)::int FROM attendance a WHERE a.session_id=s.id AND a.present=true) AS "attendedCount" FROM class_sessions s JOIN class_types t ON t.id=s.class_type_id WHERE s.coach_id=$1 AND ($2::date IS NOT NULL OR s.ends_at >= now()-interval '1 year') AND ($2::date IS NULL OR s.local_date=$2::date) ORDER BY abs(extract(epoch FROM (s.starts_at-now()))) ASC LIMIT 100`,
+        `SELECT s.id,s.local_date::text AS "localDate",s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.status,s.capacity,t.title,t.level,t.category,
+                (SELECT count(*)::int FROM bookings b WHERE b.session_id=s.id AND b.status='confirmed') AS "participantCount",
+                (SELECT count(*)::int FROM attendance a WHERE a.session_id=s.id AND a.present=true) AS "attendedCount"
+         FROM class_sessions s
+         JOIN class_types t ON t.id=s.class_type_id
+         WHERE s.coach_id=$1
+           AND ($2::date IS NOT NULL OR s.ends_at >= now()-interval '1 year')
+           AND ($2::date IS NULL OR s.local_date=$2::date)
+         ORDER BY
+           CASE WHEN s.ends_at >= now() AND s.status <> 'cancelled' THEN 0 ELSE 1 END ASC,
+           CASE WHEN s.ends_at >= now() AND s.status <> 'cancelled' THEN extract(epoch FROM s.starts_at) ELSE -extract(epoch FROM s.starts_at) END ASC
+         LIMIT 100`,
         [coachId, date ?? null],
       )
     ).rows;
@@ -28,16 +39,26 @@ export class AttendanceService {
   async coachSummary(coachId: string) {
     const [counts, sessions, performance] = await Promise.all([
       this.db.query<{ assignedCount: number; upcomingCount: number; participantCount: number }>(
-        `SELECT count(*) FILTER (WHERE s.status='scheduled')::int AS "assignedCount",count(*) FILTER (WHERE s.status='scheduled' AND s.starts_at>=now())::int AS "upcomingCount",coalesce(sum((SELECT count(*) FROM bookings b WHERE b.session_id=s.id AND b.status='confirmed')) FILTER (WHERE s.status='scheduled' AND s.starts_at>=now()),0)::int AS "participantCount" FROM class_sessions s WHERE s.coach_id=$1`,
+        `SELECT count(*) FILTER (WHERE s.status='scheduled')::int AS "assignedCount",
+                count(*) FILTER (WHERE s.status='scheduled' AND s.ends_at>=now())::int AS "upcomingCount",
+                coalesce(sum((SELECT count(*) FROM bookings b WHERE b.session_id=s.id AND b.status='confirmed')) FILTER (WHERE s.status='scheduled' AND s.ends_at>=now()),0)::int AS "participantCount"
+         FROM class_sessions s WHERE s.coach_id=$1`,
         [coachId],
       ),
       this.db.query(
-        `SELECT s.id,s.local_date::text AS "localDate",s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.status,s.capacity,t.title,t.level,t.category,(SELECT count(*)::int FROM bookings b WHERE b.session_id=s.id AND b.status='confirmed') AS "participantCount" FROM class_sessions s JOIN class_types t ON t.id=s.class_type_id WHERE s.coach_id=$1 AND s.status='scheduled' AND s.starts_at>=now() ORDER BY s.starts_at ASC LIMIT 6`,
+        `SELECT s.id,s.local_date::text AS "localDate",s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.status,s.capacity,t.title,t.level,t.category,
+                (SELECT count(*)::int FROM bookings b WHERE b.session_id=s.id AND b.status='confirmed') AS "participantCount",
+                (SELECT count(*)::int FROM attendance a WHERE a.session_id=s.id AND a.present=true) AS "attendedCount"
+         FROM class_sessions s
+         JOIN class_types t ON t.id=s.class_type_id
+         WHERE s.coach_id=$1 AND s.status='scheduled' AND s.ends_at>=now()
+         ORDER BY s.starts_at ASC
+         LIMIT 6`,
         [coachId],
       ),
       this.db.query<{ completedCount: number; attendedCount: number }>(
         `SELECT
-          count(DISTINCT s.id) FILTER (WHERE s.ends_at < now() AND s.status = 'scheduled')::int AS "completedCount",
+          count(DISTINCT s.id) FILTER (WHERE s.ends_at < now() AND s.status IN ('scheduled', 'finished'))::int AS "completedCount",
           count(a.booking_id) FILTER (WHERE a.present = true AND a.source <> 'legacy_unknown')::int AS "attendedCount"
         FROM class_sessions s
         LEFT JOIN attendance a ON a.session_id = s.id
@@ -62,17 +83,48 @@ export class AttendanceService {
         [sessionId],
       );
       const retentionDays = getHealthSnapshotRetentionDays();
+      // Jendela baca catatan kesehatan: 60 menit sebelum kelas dimulai hingga kelas berakhir.
       await client.query(
         `INSERT INTO health_snapshots (booking_id,customer_id,note,delete_after)
         SELECT b.id,b.customer_id,revision.note,s.ends_at + ($2::int * interval '1 day')
         FROM bookings b JOIN class_sessions s ON s.id=b.session_id
-        JOIN LATERAL (SELECT r.note FROM health_profile_revisions r WHERE r.customer_id=b.customer_id AND r.recorded_at<=s.starts_at ORDER BY r.recorded_at DESC,r.id DESC LIMIT 1) revision ON true
-        WHERE b.session_id=$1 AND b.status='confirmed' AND s.starts_at<=now() AND s.ends_at>=now()
+        JOIN LATERAL (
+          SELECT r.note FROM health_profile_revisions r
+          WHERE r.customer_id=b.customer_id AND r.recorded_at<=GREATEST(s.starts_at, now())
+          ORDER BY r.recorded_at DESC,r.id DESC LIMIT 1
+        ) revision ON true
+        WHERE b.session_id=$1 AND b.status='confirmed'
+          AND s.starts_at - interval '60 minutes' <= now() AND s.ends_at >= now()
         ON CONFLICT (booking_id) DO NOTHING`,
         [sessionId, retentionDays],
       );
       const found = await client.query(
-        `SELECT b.id AS "bookingId",u.id AS "customerId",u.full_name AS "fullName",CASE WHEN u.avatar_media_id IS NOT NULL THEN '/api/v1/media/avatars/' || u.avatar_media_id ELSE NULL END AS "avatarUrl",CASE WHEN a.source <> 'legacy_unknown' THEN a.present ELSE NULL END AS present,a.recorded_at AS "recordedAt",EXISTS(SELECT 1 FROM lobby_check_ins l WHERE l.booking_id=b.id) AS "lobbyCheckedIn",CASE WHEN s.starts_at<=now() AND s.ends_at>=now() AND hs.delete_after>now() THEN hs.note ELSE NULL END AS "healthNote",CASE WHEN s.starts_at<=now() AND s.ends_at>=now() AND hs.delete_after>now() AND hs.id IS NOT NULL THEN 'snapshot' ELSE NULL END AS "healthSource" FROM bookings b JOIN app_users u ON u.id=b.customer_id JOIN class_sessions s ON s.id=b.session_id LEFT JOIN attendance a ON a.booking_id=b.id LEFT JOIN health_profiles hp ON hp.customer_id=u.id LEFT JOIN health_snapshots hs ON hs.booking_id=b.id WHERE b.session_id=$1 AND b.status='confirmed' ORDER BY u.full_name,u.id`,
+        `SELECT b.id AS "bookingId",
+                u.id AS "customerId",
+                u.full_name AS "fullName",
+                CASE WHEN u.avatar_media_id IS NOT NULL THEN '/api/v1/media/avatars/' || u.avatar_media_id ELSE NULL END AS "avatarUrl",
+                CASE WHEN a.source <> 'legacy_unknown' THEN a.present ELSE NULL END AS present,
+                a.recorded_at AS "recordedAt",
+                EXISTS(SELECT 1 FROM lobby_check_ins l WHERE l.booking_id=b.id) AS "lobbyCheckedIn",
+                lk.code AS "lockerCode",
+                CASE WHEN s.starts_at - interval '60 minutes' <= now() AND s.ends_at >= now() AND hs.delete_after > now() THEN hs.note ELSE NULL END AS "healthNote",
+                CASE WHEN s.starts_at - interval '60 minutes' <= now() AND s.ends_at >= now() AND hs.delete_after > now() AND hs.id IS NOT NULL THEN 'snapshot' ELSE NULL END AS "healthSource"
+         FROM bookings b
+         JOIN app_users u ON u.id=b.customer_id
+         JOIN class_sessions s ON s.id=b.session_id
+         CROSS JOIN studio st
+         LEFT JOIN attendance a ON a.booking_id=b.id
+         LEFT JOIN health_snapshots hs ON hs.booking_id=b.id
+         LEFT JOIN locker_assignments la ON la.customer_id=u.id AND la.released_at IS NULL
+           AND EXISTS (
+             SELECT 1 FROM memberships mm
+             WHERE mm.id=la.membership_id AND mm.customer_id=la.customer_id
+               AND mm.starts_on <= (now() AT TIME ZONE st.timezone)::date
+               AND mm.ends_on >= (now() AT TIME ZONE st.timezone)::date
+           )
+         LEFT JOIN lockers lk ON lk.id=la.locker_id
+         WHERE b.session_id=$1 AND b.status='confirmed' AND st.id=1
+         ORDER BY u.full_name,u.id`,
         [sessionId],
       );
       return {

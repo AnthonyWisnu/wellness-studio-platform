@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createIntegrationHarness, loginAs, seedClassSession, seedUser } from './harness';
 import { PaymentsService } from '../../src/payments/payments';
 
-test('ekspor CSV memakai WITA tanpa fee fiktif, filter dispute, metrik eksekutif terpisah, dan sinkronisasi Midtrans admin teraudit', async () => {
+test('GL-2: ekspor CSV memakai WITA tanpa fee fiktif, filter dispute, metrik eksekutif terpisah, dan sinkronisasi Midtrans admin teraudit', async () => {
   const h = await createIntegrationHarness();
   try {
     const owner = await seedUser(h.db, {

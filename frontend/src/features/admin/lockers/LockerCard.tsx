@@ -1,4 +1,4 @@
-import { Calendar, LockKeyhole, Pencil, RefreshCw, Trash2, Wrench } from 'lucide-react'
+import { Archive, Calendar, LockKeyhole, Pencil, RefreshCw, RotateCcw, Wrench } from 'lucide-react'
 import type { AdminLocker } from '../../../shared/api'
 import { formatDate } from '../../../shared/format'
 
@@ -11,6 +11,7 @@ type Props = {
   onToggleStatus: (lockerId: string, active: boolean) => void
   onEdit: (locker: AdminLocker) => void
   onDelete: (locker: AdminLocker) => void
+  onRestore?: (locker: AdminLocker) => void
 }
 
 export function LockerCard({
@@ -22,10 +23,12 @@ export function LockerCard({
   onToggleStatus,
   onEdit,
   onDelete,
+  onRestore,
 }: Props) {
-  const isMaintenance = !locker.active
-  const isAssigned = Boolean(locker.customerId)
-  const isAvailable = locker.active && !isAssigned
+  const isArchived = Boolean(locker.deletedAt)
+  const isMaintenance = !isArchived && !locker.active
+  const isAssigned = !isArchived && Boolean(locker.customerId)
+  const isAvailable = !isArchived && locker.active && !isAssigned
 
   const initials = locker.customerName
     ? locker.customerName
@@ -48,6 +51,7 @@ export function LockerCard({
       <div className="admin-locker-box-top">
         <div className="saas-split-badge">
           <span className="saas-split-segment seg-ink">LOKER {locker.code}</span>
+          {isArchived && <span className="saas-split-segment seg-slate">Arsip</span>}
           {isMaintenance && (
             <span className="saas-split-segment seg-amber">Perawatan</span>
           )}
@@ -58,31 +62,44 @@ export function LockerCard({
             <span className="saas-split-segment seg-green">Tersedia</span>
           )}
         </div>
-        <div className="admin-locker-card-tools">
-          <button
-            type="button"
-            className="admin-locker-tool-btn"
-            aria-label={`Ubah kode loker ${locker.code}`}
-            title="Ubah kode loker"
-            disabled={busy}
-            onClick={() => onEdit(locker)}
-          >
-            <Pencil size={13} />
-          </button>
-          <button
-            type="button"
-            className="admin-locker-tool-btn danger"
-            aria-label={`Hapus loker ${locker.code}`}
-            title={isAssigned ? 'Lepas penetapan member sebelum menghapus' : 'Hapus loker'}
-            disabled={busy || isAssigned}
-            onClick={() => onDelete(locker)}
-          >
-            <Trash2 size={13} />
-          </button>
-        </div>
+        {!isArchived && (
+          <div className="admin-locker-card-tools">
+            <button
+              type="button"
+              className="admin-locker-tool-btn"
+              aria-label={`Ubah kode loker ${locker.code}`}
+              title="Ubah kode loker"
+              disabled={busy}
+              onClick={() => onEdit(locker)}
+            >
+              <Pencil size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="admin-locker-tool-btn danger"
+              aria-label={`Arsipkan loker ${locker.code}`}
+              title={isAssigned ? 'Lepas penetapan member sebelum mengarsipkan' : 'Arsipkan loker'}
+              disabled={busy || isAssigned}
+              onClick={() => onDelete(locker)}
+            >
+              <Archive size={15} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="admin-locker-box-center">
+        {isArchived && (
+          <div className="admin-locker-maintenance-state">
+            <div className="admin-locker-maintenance-icon-wrap">
+              <Archive size={20} aria-hidden="true" />
+            </div>
+            <div className="admin-locker-maintenance-text">
+              <strong>Loker Diarsipkan</strong>
+              <span>Riwayat penetapan lama tetap tersimpan aman.</span>
+            </div>
+          </div>
+        )}
         {isMaintenance && (
           <div className="admin-locker-maintenance-state">
             <div className="admin-locker-maintenance-icon-wrap">
@@ -130,6 +147,19 @@ export function LockerCard({
       </div>
 
       <div className="admin-locker-box-action">
+        {isArchived && onRestore && (
+          <div className="admin-locker-available-actions">
+            <button
+              type="button"
+              className="button button-outline admin-locker-action-btn reactivate"
+              disabled={busy}
+              onClick={() => onRestore(locker)}
+            >
+              <RotateCcw size={14} aria-hidden="true" /> Pulihkan Loker
+            </button>
+          </div>
+        )}
+
         {isMaintenance && (
           <div className="admin-locker-available-actions">
             <button

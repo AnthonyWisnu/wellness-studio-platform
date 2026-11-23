@@ -257,7 +257,9 @@ export default function LiveApp() {
             go={go}
           />
         )}
-        {path === '/ganti-sandi' && <ChangePasswordPage busy={busy} changePassword={auth.changePassword} />}
+        {path === '/ganti-sandi' && (
+          <ChangePasswordPage onCompleted={auth.completeForcedPasswordChange} show={show} />
+        )}
         {isEventPage && (
           <PublicEventPage
             slug={path.replace(/^\/(events|event)\//, '').split('?')[0]}

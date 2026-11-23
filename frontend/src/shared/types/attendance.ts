@@ -22,6 +22,7 @@ export type CoachParticipant = {
   healthNote: string | null
   healthSource: 'current' | 'snapshot' | null
   lobbyCheckedIn?: boolean
+  lockerCode?: string | null
 }
 
 export type CoachParticipants = {

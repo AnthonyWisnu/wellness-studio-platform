@@ -1,11 +1,14 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
 import { AuthRequest, assertAnyPermission, assertPermission, assertRole, SessionGuard } from '../../shared/security';
+import { ArchiveQueryDto } from '../../shared/dto/archive-query.dto';
+import { parseArchiveFilter } from '../../shared/utils/soft-delete';
 import { CancellationsService } from '../../booking/cancellations';
 import {
   AdminSessionFilter,
   ClassTypeDto,
   ClassTypeStatusDto,
+  ExecutiveMetricsQueryDto,
   PackageChangeDto,
   PackageDto,
   PolicyDto,
@@ -40,9 +43,9 @@ export class AdminController {
   }
 
   @Get('class-types')
-  classTypes(@Req() req: AuthRequest) {
+  classTypes(@Req() req: AuthRequest, @Query() query?: ArchiveQueryDto) {
     assertAnyPermission(req, 'classes_schedule', 'community_events');
-    return this.catalog.listClassTypes();
+    return this.catalog.listClassTypes(parseArchiveFilter(query?.archived));
   }
 
   @Post('class-types')
@@ -65,14 +68,20 @@ export class AdminController {
 
   @Delete('class-types/:id')
   deleteClassType(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
-    assertPermission(req, 'classes_schedule');
-    return this.catalog.deleteClassType(id);
+    const admin = assertPermission(req, 'classes_schedule');
+    return this.catalog.deleteClassType(id, admin.id, req);
+  }
+
+  @Post('class-types/:id/restore')
+  restoreClassType(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    const admin = assertPermission(req, 'classes_schedule');
+    return this.catalog.restoreClassType(id, admin.id, req);
   }
 
   @Get('package-options')
-  packages(@Req() req: AuthRequest) {
+  packages(@Req() req: AuthRequest, @Query() query?: ArchiveQueryDto) {
     assertAnyPermission(req, 'classes_schedule', 'studio_content');
-    return this.catalog.listPackages();
+    return this.catalog.listPackages(parseArchiveFilter(query?.archived));
   }
 
   @Post('package-options')
@@ -89,8 +98,14 @@ export class AdminController {
 
   @Delete('package-options/:id')
   deletePackage(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
-    assertPermission(req, 'classes_schedule');
-    return this.catalog.deletePackage(id);
+    const admin = assertPermission(req, 'classes_schedule');
+    return this.catalog.deletePackage(id, admin.id, req);
+  }
+
+  @Post('package-options/:id/restore')
+  restorePackage(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    const admin = assertPermission(req, 'classes_schedule');
+    return this.catalog.restorePackage(id, admin.id, req);
   }
 
   @Get('sessions')
@@ -106,9 +121,10 @@ export class AdminController {
   }
 
   @Get('executive-metrics')
-  executiveMetrics(@Req() req: AuthRequest) {
+  executiveMetrics(@Req() req: AuthRequest, @Query() query?: ExecutiveMetricsQueryDto) {
     assertRole(req, 'superadmin');
-    return this.metrics.compute();
+    const fresh = query?.fresh === '1' || query?.fresh === 'true';
+    return this.metrics.compute({ fresh });
   }
 
   @Post('sessions')
@@ -125,8 +141,8 @@ export class AdminController {
 
   @Delete('sessions/:id')
   deleteSession(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
-    assertPermission(req, 'classes_schedule');
-    return this.catalog.deleteSession(id);
+    const admin = assertPermission(req, 'classes_schedule');
+    return this.catalog.deleteSession(id, admin.id, req);
   }
 
   @Post('sessions/:id/cancel')
@@ -167,7 +183,7 @@ export class AdminController {
 
   @Delete('schedule-rules/:id')
   deleteRule(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
-    assertPermission(req, 'classes_schedule');
-    return this.catalog.deleteRule(id);
+    const admin = assertPermission(req, 'classes_schedule');
+    return this.catalog.deleteRule(id, admin.id, req);
   }
 }

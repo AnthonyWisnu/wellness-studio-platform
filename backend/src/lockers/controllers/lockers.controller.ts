@@ -1,7 +1,10 @@
 import { Body, Controller, Delete, Get, Optional, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { Db } from '../../shared/db';
+import { AuditService } from '../../shared/audit.service';
+import { ArchiveQueryDto } from '../../shared/dto/archive-query.dto';
 import { AuthRequest, assertPermission, assertRole, SessionGuard } from '../../shared/security';
+import { parseArchiveFilter } from '../../shared/utils/soft-delete';
 import { AssignDto, BatchLockerDto, LockerDto, LockerStatusDto, MemberSearch } from '../dto/locker.dto';
 import { LockersService } from '../services/lockers.service';
 
@@ -25,14 +28,14 @@ export class MyLockerController {
 export class AdminLockersController {
   private readonly lockers: LockersService;
 
-  constructor(db: Db, @Optional() lockersService?: LockersService) {
-    this.lockers = lockersService ?? new LockersService(db);
+  constructor(db: Db, @Optional() lockersService?: LockersService, @Optional() audit?: AuditService) {
+    this.lockers = lockersService ?? new LockersService(db, audit);
   }
 
   @Get()
-  list(@Req() req: AuthRequest) {
+  list(@Req() req: AuthRequest, @Query() query?: ArchiveQueryDto) {
     assertPermission(req, 'lockers');
-    return this.lockers.listAdmin();
+    return this.lockers.listAdmin(parseArchiveFilter(query?.archived));
   }
 
   @Get('eligible-customers')
@@ -65,8 +68,14 @@ export class AdminLockersController {
 
   @Delete(':id')
   remove(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) lockerId: string) {
-    assertPermission(req, 'lockers');
-    return this.lockers.deleteLocker(lockerId);
+    const admin = assertPermission(req, 'lockers');
+    return this.lockers.deleteLocker(lockerId, admin.id, req);
+  }
+
+  @Post(':id/restore')
+  restore(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) lockerId: string) {
+    const admin = assertPermission(req, 'lockers');
+    return this.lockers.restoreLocker(lockerId, admin.id, req);
   }
 
   @Patch(':id/status')

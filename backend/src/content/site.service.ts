@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { Db } from '../shared/db';
+import { notDeletedSql } from '../shared/utils/soft-delete';
 import { initialSiteDocument, parseSiteDocument, referencedMedia, validatePublishedDocument, SiteDocument } from './site-document';
 
 type SiteRow = { draft: SiteDocument; published: SiteDocument; draft_version: number; published_version: number; updated_at: Date; published_at: Date };
@@ -67,11 +68,11 @@ export class SiteService {
     const classIds = [...new Set(Object.values(document.pages).flatMap(sections => sections.filter(section => section.visible).flatMap(section => section.featuredClassTypeIds)))];
     const packageIds = [...new Set(Object.values(document.pages).flatMap(sections => sections.filter(section => section.visible).flatMap(section => section.featuredPackageOptionIds)))];
     if (classIds.length) {
-      const classes = await client.query('SELECT id FROM class_types WHERE id=ANY($1::uuid[]) AND active=true', [classIds]);
+      const classes = await client.query(`SELECT id FROM class_types WHERE id=ANY($1::uuid[]) AND active=true AND ${notDeletedSql()}`, [classIds]);
       if (classes.rowCount !== classIds.length) throw new BadRequestException('Ada jenis kelas unggulan yang tidak aktif');
     }
     if (packageIds.length) {
-      const packages = await client.query('SELECT id FROM package_options WHERE id=ANY($1::uuid[]) AND active=true', [packageIds]);
+      const packages = await client.query(`SELECT id FROM package_options WHERE id=ANY($1::uuid[]) AND active=true AND ${notDeletedSql()}`, [packageIds]);
       if (packages.rowCount !== packageIds.length) throw new BadRequestException('Ada paket unggulan yang tidak aktif');
     }
   }

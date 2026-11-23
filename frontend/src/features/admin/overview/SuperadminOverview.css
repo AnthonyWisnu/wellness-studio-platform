@@ -1,0 +1,378 @@
+.cockpit-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cockpit-updated {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.cockpit-refresh-btn {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+/* Layer 1: Perlu Tindakan Segera */
+.cockpit-alerts-card {
+  padding: 20px 22px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cockpit-alerts-ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cockpit-alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cockpit-alert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid #1e40af;
+  background: #f8fafc;
+}
+
+.cockpit-alert-row.tone-danger {
+  border-left-color: #b91c1c;
+  background: #fef2f2;
+}
+
+.cockpit-alert-row.tone-warning {
+  border-left-color: #b45309;
+  background: #fffbeb;
+}
+
+.cockpit-alert-row.tone-info {
+  border-left-color: #1e40af;
+  background: #eff6ff;
+}
+
+.cockpit-alert-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cockpit-alert-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.cockpit-alert-row.tone-danger .cockpit-alert-icon {
+  color: #b91c1c;
+}
+
+.cockpit-alert-row.tone-warning .cockpit-alert-icon {
+  color: #b45309;
+}
+
+.cockpit-alert-row.tone-info .cockpit-alert-icon {
+  color: #1e40af;
+}
+
+.cockpit-alert-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cockpit-alert-text strong {
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.cockpit-alert-text span {
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.cockpit-alert-cta {
+  flex-shrink: 0;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+/* Layer 2: 4 KPI Utama */
+.cockpit-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cockpit-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  min-width: 0;
+}
+
+.cockpit-kpi-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.cockpit-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.cockpit-kpi-hint {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.cockpit-kpi-hint.is-positive {
+  color: #166534;
+  font-weight: 600;
+}
+
+.cockpit-kpi-hint.is-warning {
+  color: #b45309;
+  font-weight: 600;
+}
+
+/* Layer 3: Grafik Okupansi Mingguan Responsif (Desktop Kolom, Mobile Bar Horizontal) */
+.weekly-occ-head-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.weekly-occ-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.weekly-occ-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  padding-top: 12px;
+}
+
+.weekly-occ-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.weekly-occ-pct {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1e40af;
+}
+
+.weekly-occ-pct.is-zero {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.weekly-occ-track {
+  width: 100%;
+  max-width: 44px;
+  height: 128px;
+  background: #f1f5f9;
+  display: flex;
+  align-items: flex-end;
+  border: 1px solid #e2e8f0;
+}
+
+.weekly-occ-fill {
+  width: 100%;
+  background: #1e40af;
+  transition: height 0.3s ease;
+}
+
+.weekly-occ-fill.is-high {
+  background: #0f766e;
+}
+
+.weekly-occ-day {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.weekly-occ-ratio {
+  font-size: 12px;
+  color: #475569;
+}
+
+/* Layer 4: Tab Detail & Operasional */
+.cockpit-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cockpit-pulse-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.cockpit-pulse-tile {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cockpit-pulse-tile span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.cockpit-pulse-tile strong {
+  font-size: 18px;
+  color: #0f172a;
+}
+
+.cockpit-pulse-tile small {
+  font-size: 12px;
+  color: #475569;
+}
+
+.cockpit-shortcuts-block {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.cockpit-shortcuts-block h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cockpit-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+
+.cockpit-shortcuts-grid .button {
+  min-height: 44px;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 1120px) {
+  .cockpit-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .cockpit-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cockpit-alert-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cockpit-alert-cta {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .analytics-card {
+    padding: 18px 16px;
+  }
+
+  /* Pada layar sempit (375px), ubah grafik okupansi menjadi baris horizontal yang lega */
+  .weekly-occ-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .weekly-occ-col {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 88px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .weekly-occ-day {
+    order: 1;
+    text-align: left;
+  }
+
+  .weekly-occ-track {
+    order: 2;
+    max-width: none;
+    height: 14px;
+    align-items: stretch;
+  }
+
+  .weekly-occ-fill {
+    height: 100% !important;
+    width: var(--occ-pct, 0%);
+  }
+
+  .weekly-occ-pct {
+    order: 3;
+    text-align: right;
+  }
+
+  .weekly-occ-ratio {
+    display: none;
+  }
+}

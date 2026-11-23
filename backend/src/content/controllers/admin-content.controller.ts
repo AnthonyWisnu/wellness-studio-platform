@@ -141,7 +141,7 @@ export class AdminContentController {
 
   @Delete('media/:id')
   remove(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
-    assertPermission(req, 'studio_content');
-    return this.media.removePublicMedia(id);
+    const admin = assertPermission(req, 'studio_content');
+    return this.media.removePublicMedia(id, admin.id, req);
   }
 }

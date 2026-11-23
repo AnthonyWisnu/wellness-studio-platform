@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { useState } from 'react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, KeyRound, X } from 'lucide-react'
 import type { CoachParticipants } from '../../shared/api'
 
 type Participant = CoachParticipants['participants'][number]
@@ -11,75 +12,94 @@ type Props = {
 }
 
 export function CoachParticipantRow({ person, canMark, busy, onMark }: Props) {
-  const statusClass =
-    person.present === null ? 'pending' : person.present ? 'present' : 'absent'
+  const [healthOpen, setHealthOpen] = useState(false)
+
+  const statusTone =
+    person.present === null ? 'is-pending' : person.present ? 'is-present' : 'is-absent'
   const statusLabel =
     person.present === null ? 'Belum dicatat' : person.present ? 'Hadir' : 'Tidak hadir'
 
   return (
-    <div className="live-coach-person">
-      <div className="live-coach-person-info">
-        <div className="live-coach-avatar">
+    <article className={`coach-person-card ${statusTone}`}>
+      <div className="coach-person-main">
+        <div className="coach-person-avatar" aria-hidden="true">
           {person.avatarUrl ? (
-            <img
-              src={person.avatarUrl}
-              alt={person.fullName}
-              style={{ width: '100%', height: '100%', borderRadius: 0, objectFit: 'cover' }}
-            />
+            <img src={person.avatarUrl} alt="" />
           ) : (
-            person.fullName.trim().slice(0, 2).toUpperCase()
+            <span>{person.fullName.trim().slice(0, 2).toUpperCase()}</span>
           )}
         </div>
-        <div className="live-coach-person-details">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <strong className="live-coach-person-name">{person.fullName}</strong>
-            {person.lobbyCheckedIn && (
-              <span
-                className="tag tag-green"
-                style={{
-                  fontSize: '11px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '2px 8px',
-                }}
-              >
-                <CheckCircle2 size={12} /> Tiba di Lobi
+
+        <div className="coach-person-body">
+          <div className="coach-person-top">
+            <strong className="coach-person-name">{person.fullName}</strong>
+            <span className={`coach-status-pill ${statusTone}`}>{statusLabel}</span>
+          </div>
+
+          <div className="coach-person-badges">
+            <span className={`coach-meta-badge ${person.lobbyCheckedIn ? 'is-lobby' : 'is-neutral'}`}>
+              <CheckCircle2 size={13} aria-hidden="true" />
+              {person.lobbyCheckedIn ? 'Tiba di lobi' : 'Belum check-in lobi'}
+            </span>
+            {person.lockerCode && (
+              <span className="coach-meta-badge is-locker">
+                <KeyRound size={13} aria-hidden="true" /> Loker {person.lockerCode}
               </span>
             )}
           </div>
+
           {person.healthNote && (
-            <div className="live-health-note">
-              <div className="live-health-note-header">
-                <AlertTriangle size={13} />
-                <span className="live-health-note-label">Catatan Kesehatan</span>
-                <span className="live-health-note-source">
-                  {person.healthSource === 'snapshot' ? 'saat kelas berlangsung' : 'terkini'}
+            <div className="coach-health-disclosure">
+              <button
+                type="button"
+                className="coach-health-trigger"
+                aria-expanded={healthOpen}
+                onClick={() => setHealthOpen((prev) => !prev)}
+              >
+                <span className="coach-health-trigger-label">
+                  <AlertTriangle size={15} aria-hidden="true" />
+                  Catatan medis peserta
                 </span>
-              </div>
-              <p className="live-health-note-text">{person.healthNote}</p>
+                <span className="coach-health-trigger-action">
+                  {healthOpen ? 'Tutup' : 'Lihat detail'}
+                  {healthOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                </span>
+              </button>
+              {healthOpen && (
+                <div className="coach-health-detail">
+                  <p>{person.healthNote}</p>
+                  <small>
+                    Sumber: {person.healthSource === 'snapshot' ? 'Snapshot medis sesi ini' : 'Profil kesehatan aktif'}
+                  </small>
+                </div>
+              )}
             </div>
           )}
         </div>
       </div>
 
-      <div className="live-attendance-actions">
-        <span className={`live-attendance-status ${statusClass}`}>{statusLabel}</span>
+      <div className="coach-attendance-controls">
         <button
-          className={`button ${person.present === true ? 'button-primary' : 'button-outline'}`}
+          type="button"
+          className={`coach-mark-btn coach-mark-btn--present${person.present === true ? ' is-selected' : ''}`}
           disabled={!canMark || busy}
+          aria-pressed={person.present === true}
           onClick={() => onMark(person.customerId, true)}
         >
-          Hadir
+          <Check size={16} aria-hidden="true" />
+          <span>Hadir</span>
         </button>
         <button
-          className={`button ${person.present === false ? 'button-danger' : 'button-text'}`}
+          type="button"
+          className={`coach-mark-btn coach-mark-btn--absent${person.present === false ? ' is-selected' : ''}`}
           disabled={!canMark || busy}
+          aria-pressed={person.present === false}
           onClick={() => onMark(person.customerId, false)}
         >
-          Tidak hadir
+          <X size={16} aria-hidden="true" />
+          <span>Tidak hadir</span>
         </button>
       </div>
-    </div>
+    </article>
   )
 }

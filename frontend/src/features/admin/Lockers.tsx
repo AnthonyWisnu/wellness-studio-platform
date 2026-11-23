@@ -1,4 +1,6 @@
 import { Plus, Search } from 'lucide-react'
+import { AdminPageHeader } from '../../shared/components/AdminPageHeader'
+import { AdminTabBar, type AdminTabItem } from '../../shared/components/AdminTabBar'
 import { errorMessage } from '../../shared/errors'
 import { LockerAssignDialog } from './lockers/LockerAssignDialog'
 import { LockerCard } from './lockers/LockerCard'
@@ -11,24 +13,27 @@ import './StudioAssets.css'
 
 export function AdminLockersPanel({ show }: { show: (message: string) => void }) {
   const state = useAdminLockers(show)
-  const tabs: { key: LockerFilterTab; label: string; count: number }[] = [
-    { key: 'all', label: 'Semua', count: state.lockersList.length },
-    { key: 'available', label: 'Tersedia', count: state.availableCount },
-    { key: 'assigned', label: 'Terisi', count: state.assignedCount },
-    { key: 'maintenance', label: 'Perawatan', count: state.maintenanceCount },
+  const tabs: AdminTabItem<LockerFilterTab>[] = [
+    { id: 'all', label: 'Semua', count: state.lockersList.length },
+    { id: 'available', label: 'Tersedia', count: state.availableCount },
+    { id: 'assigned', label: 'Terisi', count: state.assignedCount },
+    { id: 'maintenance', label: 'Perawatan', count: state.maintenanceCount },
+    { id: 'archived', label: 'Arsip', count: state.archivedCount },
   ]
 
   return (
     <section className="admin-workspace">
-      <div className="admin-workspace-head" style={{ justifyContent: 'flex-end', marginBottom: '10px' }}>
-        <button className="button button-create" onClick={() => state.setCreateOpen(true)}>
-          <Plus size={15} /> Tambah Loker
-        </button>
-      </div>
+      <AdminPageHeader
+        actions={
+          <button type="button" className="button button-create" onClick={() => state.setCreateOpen(true)}>
+            <Plus size={15} aria-hidden="true" /> Tambah Loker
+          </button>
+        }
+      />
 
       {state.data && !state.data.enabled && (
         <div className="panel studio-asset-note">
-          Fitur loker sedang nonaktif. Aktifkan di tab Aturan studio sebelum menetapkan nomor.
+          Fitur loker sedang nonaktif. Aktifkan di tab Aturan Studio sebelum menetapkan nomor.
         </div>
       )}
 
@@ -36,21 +41,16 @@ export function AdminLockersPanel({ show }: { show: (message: string) => void })
         <LockerKpiBanner lockers={state.lockersList} />
 
         <div className="admin-locker-toolbar">
-          <div className="admin-locker-filter-pills">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                className={`admin-locker-filter-btn ${state.filterTab === tab.key ? 'active' : ''}`}
-                onClick={() => state.setFilterTab(tab.key)}
-              >
-                {tab.label} ({tab.count})
-              </button>
-            ))}
-          </div>
+          <AdminTabBar
+            items={tabs}
+            activeId={state.filterTab}
+            ariaLabel="Filter status loker fisik"
+            compact
+            onChange={state.setFilterTab}
+          />
 
           <div className="admin-locker-search-box">
-            <Search size={14} style={{ color: 'var(--muted)', flexShrink: 0 }} />
+            <Search size={14} style={{ color: 'var(--muted)', flexShrink: 0 }} aria-hidden="true" />
             <input
               type="text"
               placeholder="Cari kode loker atau nama member..."
@@ -75,13 +75,18 @@ export function AdminLockersPanel({ show }: { show: (message: string) => void })
               onToggleStatus={(id, active) => void state.handleToggleStatus(id, active)}
               onEdit={(locker) => state.setEditingLocker(locker)}
               onDelete={(locker) => void state.handleDelete(locker)}
+              onRestore={(locker) => void state.handleRestore(locker)}
             />
           ))}
 
           {state.data && !state.filteredLockers.length && (
             <div className="panel" style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '36px 20px' }}>
               <p style={{ margin: 0, color: 'var(--muted)' }}>
-                {state.lockerQuery ? 'Tidak ada loker yang cocok dengan pencarian.' : 'Belum ada loker dalam kategori ini.'}
+                {state.lockerQuery
+                  ? 'Tidak ada loker yang cocok dengan pencarian.'
+                  : state.filterTab === 'archived'
+                    ? 'Belum ada loker di arsip.'
+                    : 'Belum ada loker dalam kategori ini.'}
               </p>
             </div>
           )}

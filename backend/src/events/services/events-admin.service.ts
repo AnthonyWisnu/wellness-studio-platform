@@ -2,6 +2,13 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import type { AuthRequest } from '../../shared/security';
+import {
+  archiveFilterSql,
+  notDeletedSql,
+  restoreEntity,
+  softDeleteEntity,
+  type ArchiveFilterMode,
+} from '../../shared/utils/soft-delete';
 import type { CreateEventDto } from '../events.dto';
 import { saveEventActivities, validateEventSchedule } from '../event-activities';
 import { EventCheckoutService } from '../event-checkout.service';
@@ -23,16 +30,17 @@ export class EventsAdminService {
     private readonly audit: AuditService,
   ) {}
 
-  async listAdmin() {
+  async listAdmin(archived: ArchiveFilterMode = 'active') {
     const res = await this.db.query(
       `SELECT e.id, e.slug, e.title, e.description, e.location_name AS "locationName",
               e.location_address AS "locationAddress", e.location_maps_url AS "locationMapsUrl",
               e.start_date::text AS "startDate",
               e.end_date::text AS "endDate", e.status, e.banner_media_id AS "bannerMediaId",
-              e.created_at AS "createdAt",
+              e.created_at AS "createdAt", e.deleted_at AS "deletedAt",
               (SELECT count(*)::int FROM event_activities a WHERE a.event_id=e.id) AS "activityCount",
               (SELECT count(*)::int FROM event_registrations r WHERE r.event_id=e.id AND (r.status IN ('registered','attended') OR (r.status='pending_payment' AND r.hold_expires_at>now()))) AS "totalRegistered"
        FROM community_events e
+       WHERE ${archiveFilterSql(archived, 'e')}
        ORDER BY e.start_date DESC`,
     );
     return res.rows;
@@ -41,44 +49,51 @@ export class EventsAdminService {
   async createEvent(dto: CreateEventDto) {
     validateEventSchedule(dto);
     const slug = (dto.slug ? slugify(dto.slug) : slugify(dto.title)) || `event-${Date.now()}`;
-    return this.db.transaction(async (client) => {
-      if (dto.bannerMediaId) {
-        const media = await client.query("SELECT 1 FROM media_assets WHERE id=$1 AND purpose='public' FOR SHARE", [
-          dto.bannerMediaId,
-        ]);
-        if (!media.rowCount) {
-          throw new BadRequestException('Gambar banner tidak ditemukan pada pustaka media publik');
+    try {
+      return await this.db.transaction(async (client) => {
+        if (dto.bannerMediaId) {
+          const media = await client.query("SELECT 1 FROM media_assets WHERE id=$1 AND purpose='public' FOR SHARE", [
+            dto.bannerMediaId,
+          ]);
+          if (!media.rowCount) {
+            throw new BadRequestException('Gambar banner tidak ditemukan pada pustaka media publik');
+          }
         }
+        const inserted = await client.query<{ id: string }>(
+          `INSERT INTO community_events
+           (slug, title, description, location_name, location_address, location_maps_url, start_date, end_date, status, banner_media_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           RETURNING id`,
+          [
+            slug,
+            dto.title.trim(),
+            dto.description?.trim() ?? '',
+            dto.locationName.trim(),
+            dto.locationAddress?.trim() ?? '',
+            dto.locationMapsUrl?.trim() ?? '',
+            dto.startDate,
+            dto.endDate,
+            dto.status ?? 'published',
+            dto.bannerMediaId ?? null,
+          ],
+        );
+        const eventId = inserted.rows[0].id;
+        await saveEventActivities(client, eventId, dto.activities, dto.startDate === dto.endDate ? dto.startDate : undefined);
+        return { id: eventId, slug };
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw new ConflictException('Slug event sudah digunakan oleh event aktif lain');
       }
-      const inserted = await client.query<{ id: string }>(
-        `INSERT INTO community_events
-         (slug, title, description, location_name, location_address, location_maps_url, start_date, end_date, status, banner_media_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING id`,
-        [
-          slug,
-          dto.title.trim(),
-          dto.description?.trim() ?? '',
-          dto.locationName.trim(),
-          dto.locationAddress?.trim() ?? '',
-          dto.locationMapsUrl?.trim() ?? '',
-          dto.startDate,
-          dto.endDate,
-          dto.status ?? 'published',
-          dto.bannerMediaId ?? null,
-        ],
-      );
-      const eventId = inserted.rows[0].id;
-      await saveEventActivities(client, eventId, dto.activities, dto.startDate === dto.endDate ? dto.startDate : undefined);
-      return { id: eventId, slug };
-    });
+      throw error;
+    }
   }
 
   async updateEvent(id: string, dto: CreateEventDto, actorId?: string, req?: AuthRequest) {
     validateEventSchedule(dto);
     return this.db.transaction(async (client) => {
       const probe = await client.query<{ id: string; start_date: string; end_date: string; status: string }>(
-        'SELECT id, start_date::text, end_date::text, status FROM community_events WHERE id=$1 FOR UPDATE',
+        `SELECT id, start_date::text, end_date::text, status FROM community_events WHERE id=$1 AND ${notDeletedSql()} FOR UPDATE`,
         [id],
       );
       if (!probe.rows[0]) throw new NotFoundException('Event tidak ditemukan');
@@ -136,14 +151,56 @@ export class EventsAdminService {
     });
   }
 
-  async deleteEvent(id: string) {
+  async deleteEvent(id: string, actorId?: string, req?: AuthRequest) {
     return this.db.transaction(async (client) => {
-      const event = await client.query('SELECT id FROM community_events WHERE id=$1 FOR UPDATE', [id]);
-      if (!event.rowCount) throw new NotFoundException('Event tidak ditemukan');
-      const registered = await client.query('SELECT 1 FROM event_registrations WHERE event_id=$1 LIMIT 1', [id]);
-      if (registered.rowCount) throw new ConflictException('Event dengan riwayat peserta tidak dapat dihapus');
-      await client.query('DELETE FROM community_events WHERE id=$1', [id]);
-      return { ok: true };
+      const event = await client.query<{ id: string; title: string; status: string; active_window: boolean }>(
+        `SELECT e.id, e.title, e.status,
+                (e.end_date >= (now() AT TIME ZONE st.timezone)::date) AS active_window
+         FROM community_events e
+         CROSS JOIN studio st
+         WHERE e.id = $1 AND ${notDeletedSql('e')} AND st.id = 1
+         FOR UPDATE OF e`,
+        [id],
+      );
+      if (!event.rows[0]) throw new NotFoundException('Event tidak ditemukan');
+      const pendingReg = await client.query(
+        `SELECT 1 FROM event_registrations
+         WHERE event_id = $1 AND status = 'pending_payment' AND hold_expires_at > now()
+         LIMIT 1`,
+        [id],
+      );
+      if (pendingReg.rowCount) {
+        throw new ConflictException('Event masih memiliki transaksi pendaftaran yang menunggu pembayaran');
+      }
+      if (event.rows[0].status !== 'cancelled' && event.rows[0].active_window) {
+        const activeReg = await client.query(
+          `SELECT 1 FROM event_registrations
+           WHERE event_id = $1 AND status = 'registered'
+           LIMIT 1`,
+          [id],
+        );
+        if (activeReg.rowCount) {
+          throw new ConflictException(
+            'Event aktif yang masih memiliki peserta terdaftar tidak dapat diarsipkan. Batalkan event terlebih dahulu agar pengembalian dana diproses.',
+          );
+        }
+      }
+      await softDeleteEntity(client, {
+        entity: 'community_events',
+        id,
+        actorId,
+        audit: this.audit,
+        req,
+        metadata: { title: event.rows[0].title, status: event.rows[0].status },
+      });
+      return { ok: true, deleted: true, archived: true, id };
+    });
+  }
+
+  async restoreEvent(id: string, actorId?: string, req?: AuthRequest) {
+    return this.db.transaction(async (client) => {
+      await restoreEntity(client, { entity: 'community_events', id, actorId, audit: this.audit, req });
+      return { restored: true, id };
     });
   }
 

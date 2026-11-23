@@ -1,5 +1,6 @@
 # Dependensi dan hasil build
 **/node_modules/
+**/node_modules.failed/
 **/dist/
 **/coverage/
 **/.nyc_output/
@@ -7,24 +8,54 @@
 **/test-output/
 **/playwright-report/
 **/playwright/.cache/
+**/screenshots/
 *.trace.zip
 *.har
 
-# Konfigurasi sensitif dan data lokal
+# Konfigurasi dan data lokal
 **/.env
 **/.env.local
 **/.env.*.local
-deploy/env/.env.production
-deploy/env/*.key
-**/.qa/
+**/.env.production
+# Local QA data: screenshots, reports, backups, state, and generated demo passwords
+**/.qa/*
 **/.demo.local.json
+/akun.md
 backend/uploads/
 **/cookies.txt
+**/uploads/*
+
+# Laporan audit lokal dan artefak evidence QA (tidak dipublikasikan ke GitHub)
+/docs/audit/
+/docs/08_security_test/
 
 # Log dan berkas editor
 *.log
-*.age
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+# Laporan akademik dan berkas proposal
+/laporan/
+Proposal-Laporan.docx
+*.pdf
+
+# Bahan acuan desain lokal; aset aplikasi yang dipakai ada di frontend/public/
+Referensi UI/
+
+# Alat generator internal & draf kerja (tidak dipublikasikan ke GitHub)
+/docs/tools/
+
+# Berkas dokumen mentah lokal
+*.docx
+
+# Pengecualian artefak deliverable, aset visual laporan/jurnal, & rujukan ilmiah resmi di docs/
+!docs/01_laporan/LAPORAN_TUGAS_BESAR.pdf
+!docs/01_laporan/LAPORAN_TUGAS_BESAR.docx
+!docs/02_jurnal/JURNAL_TUGAS_BESAR.pdf
+!docs/02_jurnal/JURNAL_TUGAS_BESAR.docx
+!docs/03_diagram_dan_gambar/laporan/
+!docs/03_diagram_dan_gambar/laporan/screenshots/
+!docs/03_diagram_dan_gambar/laporan/screenshots/**
+!docs/04_jurnal_rujukan/pdf_asli/*.pdf
+!docs/04_jurnal_rujukan/pdf_berstabilo/*.pdf

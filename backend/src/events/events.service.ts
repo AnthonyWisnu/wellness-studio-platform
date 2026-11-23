@@ -4,6 +4,7 @@ import { Db } from '../shared/db';
 import { StudioSettingsService } from '../shared/studio-settings.service';
 import { LEGAL_DOC_VERSIONS } from '../shared/legal-versions';
 import { type AuthRequest, validateSessionActor } from '../shared/security';
+import { notDeletedSql, type ArchiveFilterMode } from '../shared/utils/soft-delete';
 import type { CreateEventDto, RegisterEventDto } from './events.dto';
 import { EventsAdminService } from './services/events-admin.service';
 
@@ -36,7 +37,7 @@ export class EventsService {
               (SELECT count(*)::int FROM event_activities a WHERE a.event_id=e.id) AS "activityCount",
               (SELECT count(*)::int FROM event_registrations r WHERE r.event_id=e.id AND (r.status IN ('registered','attended') OR (r.status='pending_payment' AND r.hold_expires_at>now()))) AS "totalRegistered"
        FROM community_events e
-       WHERE e.status = 'published' AND e.end_date >= (now() AT TIME ZONE (SELECT timezone FROM studio WHERE id=1))::date
+       WHERE e.status = 'published' AND ${notDeletedSql('e')} AND e.end_date >= (now() AT TIME ZONE (SELECT timezone FROM studio WHERE id=1))::date
        ORDER BY e.start_date ASC`,
     );
     return res.rows;
@@ -50,7 +51,7 @@ export class EventsService {
               e.end_date::text AS "endDate", e.status, e.banner_media_id AS "bannerMediaId",
               CASE WHEN e.banner_media_id IS NOT NULL THEN '/api/v1/public/media/' || e.banner_media_id ELSE NULL END AS "bannerUrl"
        FROM community_events e
-       WHERE e.slug = $1 AND ($2::boolean OR e.status = 'published')`,
+       WHERE e.slug = $1 AND ${notDeletedSql('e')} AND ($2::boolean OR e.status = 'published')`,
       [slug, includeDraft],
     );
     if (!eventRes.rows[0]) throw new NotFoundException('Event komunitas tidak ditemukan');
@@ -90,7 +91,7 @@ export class EventsService {
         `SELECT e.id, e.status, e.end_date < (now() AT TIME ZONE s.timezone)::date AS ended
          FROM community_events e
          CROSS JOIN studio s
-         WHERE e.slug = $1 AND s.id = 1
+         WHERE e.slug = $1 AND ${notDeletedSql('e')} AND s.id = 1
          FOR SHARE OF e`,
         [slug],
       );
@@ -184,8 +185,8 @@ export class EventsService {
     return res.rows[0];
   }
 
-  listAdmin() {
-    return this.admin.listAdmin();
+  listAdmin(archived: ArchiveFilterMode = 'active') {
+    return this.admin.listAdmin(archived);
   }
   createEvent(dto: CreateEventDto) {
     return this.admin.createEvent(dto);
@@ -193,8 +194,11 @@ export class EventsService {
   updateEvent(id: string, dto: CreateEventDto, actorId?: string, req?: AuthRequest) {
     return this.admin.updateEvent(id, dto, actorId, req);
   }
-  deleteEvent(id: string) {
-    return this.admin.deleteEvent(id);
+  deleteEvent(id: string, actorId?: string, req?: AuthRequest) {
+    return this.admin.deleteEvent(id, actorId, req);
+  }
+  restoreEvent(id: string, actorId?: string, req?: AuthRequest) {
+    return this.admin.restoreEvent(id, actorId, req);
   }
   listRegistrations(eventId: string) {
     return this.admin.listRegistrations(eventId);

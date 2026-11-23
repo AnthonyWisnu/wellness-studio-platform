@@ -261,8 +261,10 @@ export class PrivacyService {
 
       const anonEmail = `deleted-${actor.id}@anonymized.local`;
       await client.query(
-        `UPDATE event_registrations SET guest_name = 'Peserta Dihapus', guest_email = $2, guest_phone = '' WHERE customer_id = $1`,
-        [actor.id, anonEmail],
+        `UPDATE event_registrations
+         SET guest_name = 'Peserta Dihapus', guest_email = $2, guest_phone = ''
+         WHERE customer_id = $1 OR (customer_id IS NULL AND lower(guest_email) = lower($3))`,
+        [actor.id, anonEmail, user.email],
       );
       await client.query(
         `UPDATE wallet_withdrawals

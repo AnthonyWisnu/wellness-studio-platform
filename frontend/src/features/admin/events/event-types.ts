@@ -48,6 +48,7 @@ export type CommunityEvent = {
   totalRegistered?: number
   activities?: EventActivity[]
   createdAt?: string
+  deletedAt?: string | null
 }
 
 export type EventRegistration = {

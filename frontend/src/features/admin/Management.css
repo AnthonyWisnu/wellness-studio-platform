@@ -1450,7 +1450,7 @@
 .panel.admin-class-card {
   background: #ffffff;
   border: 1px solid var(--color-border);
-  border-top: 4px solid var(--tier-beginner-accent);
+  border-top: 4px solid var(--tier-beginner-card, #1e40af);
   border-radius: 0;
   padding: 22px;
   display: flex;
@@ -1466,15 +1466,15 @@
 }
 
 .panel.admin-class-card.tier-beginner {
-  border-top-color: var(--tier-beginner-accent);
+  border-top-color: var(--tier-beginner-card, #1e40af);
 }
 
 .panel.admin-class-card.tier-intermediate_1 {
-  border-top-color: var(--tier-intermediate-1-accent);
+  border-top-color: var(--tier-intermediate-1-card, #0f766e);
 }
 
 .panel.admin-class-card.tier-intermediate_2 {
-  border-top-color: var(--tier-intermediate-2-accent);
+  border-top-color: var(--tier-intermediate-2-card, #6d28d9);
 }
 
 .panel.admin-class-card:hover {
@@ -2884,10 +2884,64 @@ input.permission-checkbox {
 }
 
 .admin-class-icon-btn {
-  width: 38px;
-  min-width: 38px;
-  min-height: 38px;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
+}
+
+.admin-class-edit-btn,
+.admin-locker-action-btn,
+.admin-account-actions .button {
+  min-height: 44px;
+}
+
+.admin-locker-tool-btn {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+}
+
+.admin-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-shortcut-card {
+  text-align: left;
+  cursor: pointer;
+  background: #ffffff;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.admin-shortcut-card:hover {
+  border-color: var(--color-primary, #1e40af);
+  background: #f8fafc;
+}
+
+.admin-session-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-session-item-actions .button {
+  min-height: 44px;
+}
+
+.admin-danger-outline {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.admin-danger-outline:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #991b1b;
 }
 
 .admin-class-icon-btn.danger,

@@ -52,6 +52,38 @@ export function buildPasswordResetEmail(input: {
   return { subject, text, html };
 }
 
+export function buildPasswordChangedEmail(input: {
+  studioName: string;
+  fullName: string;
+  changedAt: Date | string;
+  timezone: string;
+  forgotPasswordUrl: string;
+}): { subject: string; text: string; html: string } {
+  const when = formatTimestampInTimezone(input.changedAt, input.timezone);
+  const subject = `Kata Sandi Akun Diperbarui - ${input.studioName}`;
+  const text = [
+    `Halo ${input.fullName},`,
+    '',
+    `Kata sandi akun Anda di ${input.studioName} telah berhasil diperbarui pada ${when}.`,
+    'Demi keamanan, seluruh sesi login pada perangkat lain telah dikeluarkan secara otomatis.',
+    '',
+    'Jika Anda tidak melakukan perubahan ini, segera atur ulang kata sandi melalui tautan berikut dan hubungi resepsionis studio:',
+    input.forgotPasswordUrl,
+  ].join('\n');
+
+  const html = wrapHtml(
+    input.studioName,
+    'Kata Sandi Akun Diperbarui',
+    `<p>Halo <strong>${escapeHtml(input.fullName)}</strong>,</p>
+     <p>Kata sandi akun Anda telah berhasil diperbarui pada <strong>${escapeHtml(when)}</strong>.</p>
+     <p>Demi keamanan, seluruh sesi login pada perangkat lain telah dikeluarkan secara otomatis.</p>
+     <p style="font-size: 13px; color: #475569;">Jika Anda tidak merasa melakukan perubahan ini, segera amankan akun Anda melalui halaman lupa kata sandi dan hubungi resepsionis studio:</p>
+     <p style="margin: 16px 0;"><a href="${escapeHtml(input.forgotPasswordUrl)}" style="display: inline-block; background: #0f172a; color: #ffffff; text-decoration: none; padding: 12px 20px; font-weight: 600;">Amankan Akun</a></p>`,
+  );
+
+  return { subject, text, html };
+}
+
 export function buildBookingConfirmationEmail(input: {
   studioName: string;
   fullName: string;

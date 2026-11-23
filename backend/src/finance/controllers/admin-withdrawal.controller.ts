@@ -21,8 +21,11 @@ import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { AuthRequest, assertAnyPermission, assertPermission, SessionGuard } from '../../shared/security';
 import { maxBytes, setInlineImageSecurityHeaders, type Upload } from '../../shared/media-storage';
+import { WithdrawalExportFilter } from '../dto/finance-filter.dto';
 import { CompleteWithdrawalDto, RejectWithdrawalDto, WithdrawalFilterDto } from '../dto/withdrawal.dto';
+import { FinanceExportService } from '../services/finance-export.service';
 import { WithdrawalService } from '../services/withdrawal.service';
+import { sendExportFile } from '../utils/export-response';
 
 @ApiTags('admin finance withdrawals')
 @ApiCookieAuth('wellness.sid')
@@ -30,13 +33,33 @@ import { WithdrawalService } from '../services/withdrawal.service';
 @Controller('admin/finance')
 export class AdminWithdrawalController {
   private readonly service: WithdrawalService;
+  private readonly exports: FinanceExportService;
 
   constructor(
     db: Db,
     @Optional() audit?: AuditService,
     @Optional() withdrawalService?: WithdrawalService,
+    @Optional() exportService?: FinanceExportService,
   ) {
     this.service = withdrawalService ?? new WithdrawalService(db, audit);
+    this.exports = exportService ?? new FinanceExportService(db, undefined, audit);
+  }
+
+  @Get('withdrawals/summary')
+  summary(@Req() req: AuthRequest) {
+    assertAnyPermission(req, 'finance_payouts', 'finance_reports');
+    return this.service.getWithdrawalSummary();
+  }
+
+  @Get('withdrawals/export')
+  async exportWithdrawals(
+    @Req() req: AuthRequest,
+    @Query() filter: WithdrawalExportFilter,
+    @Res() response: Response,
+  ) {
+    const caller = assertAnyPermission(req, 'finance_payouts', 'finance_reports');
+    const exported = await this.exports.exportWithdrawals(filter, caller.id, req);
+    sendExportFile(response, exported);
   }
 
   @Get('withdrawals')

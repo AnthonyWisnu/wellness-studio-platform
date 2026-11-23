@@ -9,6 +9,7 @@ export type AdminLocker = {
   id: string
   code: string
   active: boolean
+  deletedAt?: string | null
   customerId: string | null
   customerName: string | null
   customerEmail: string | null

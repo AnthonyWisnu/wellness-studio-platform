@@ -1,16 +1,210 @@
-.admin-finance-tabs {
-  display: flex;
-  gap: 8px;
-  margin: 16px 0;
+.admin-finance-kpi-grid {
+  margin-bottom: 18px;
 }
+
+.admin-finance-kpi-val {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-kpi-icon.is-pine {
+  background: var(--badge-pine-bg);
+  color: var(--badge-pine-ink);
+}
+
+.admin-kpi-icon.is-bronze {
+  background: var(--badge-bronze-bg);
+  color: var(--badge-bronze-ink);
+}
+
+.admin-kpi-icon.is-danger {
+  background: var(--badge-crimson-bg);
+  color: var(--badge-crimson-ink);
+}
+
+.admin-kpi-card.is-kpi-danger {
+  border-top: 3px solid #b91c1c;
+}
+
+.admin-kpi-card.is-kpi-warning {
+  border-top: 3px solid #b45309;
+}
+
 .admin-finance-filters {
-  margin: 16px 0 22px;
+  margin: 16px 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
+
+.finance-date-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.finance-preset-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  margin-right: 4px;
+}
+
+.finance-preset-chip {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.finance-preset-chip:hover {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+
+.finance-preset-chip.is-active {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: #ffffff;
+}
+
 .admin-finance-filter-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
+
+.admin-finance-filter-grid.is-compact {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.finance-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.finance-filter-actions .button {
+  min-height: 44px;
+}
+
+.finance-filter-actions .admin-results-count {
+  margin-left: auto;
+  font-size: 13px;
+  color: #475569;
+  font-weight: 600;
+}
+
+.finance-list-wrap.is-reloading {
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+
+.admin-finance-count-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #475569;
+  margin-bottom: 12px;
+}
+
+.finance-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.finance-data-table .finance-col-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.finance-row-alert {
+  background: #fef2f2;
+  box-shadow: inset 3px 0 0 #b91c1c;
+}
+
+.finance-status-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.finance-review-note {
+  color: #b91c1c !important;
+  font-weight: 600;
+}
+
+.finance-muted {
+  color: #64748b;
+}
+
+.finance-row-action-btn {
+  min-height: 44px !important;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+.finance-withdrawal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.finance-withdrawals-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.finance-withdrawal-exports,
+.finance-ledger-exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.finance-withdrawal-exports .button,
+.finance-ledger-exports .button {
+  min-height: 44px;
+}
+
+.finance-proof-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  font-size: 12px;
+  color: #166534;
+  font-weight: 600;
+  text-decoration: underline;
+  margin-top: 4px;
+}
+
+/* Mobile vs Desktop View Switch */
+.finance-mobile-cards {
+  display: none;
+}
+
+.finance-mobile-padded {
+  padding: 14px;
+}
+
 .admin-finance-record-meta {
   display: flex;
   flex-direction: column;
@@ -18,30 +212,35 @@
   gap: 6px;
   flex-shrink: 0;
 }
+
 .admin-finance-badges {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
+
 .admin-finance-record-alert {
   border-color: var(--badge-crimson-ink);
   box-shadow: inset 3px 0 0 var(--badge-crimson-ink);
 }
+
 .admin-finance-review-banner {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: 12.5px;
   background: var(--badge-crimson-bg);
   color: var(--badge-crimson-ink);
   border: 1px solid var(--badge-crimson-ink);
 }
+
 .admin-finance-review-banner svg {
   flex-shrink: 0;
-  margin-top: 1px;
+  margin-top: 2px;
 }
+
 .admin-finance-record-foot {
   display: flex;
   align-items: center;
@@ -49,96 +248,129 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+
 .admin-finance-sync-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  padding: 6px 12px;
+  min-height: 44px;
   flex-shrink: 0;
 }
-.admin-finance-count {
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 12px;
-}
+
 .admin-finance-list {
   display: grid;
   gap: 12px;
 }
+
 .admin-finance-record {
   display: grid;
-  gap: 15px;
+  gap: 14px;
 }
+
 .admin-finance-record-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 18px;
+  gap: 16px;
 }
+
 .admin-finance-record h3,
 .admin-finance-ledger h3 {
-  font-size: 20px;
-  margin: 8px 0 4px;
+  font-size: 19px;
+  margin: 6px 0 4px;
 }
+
 .admin-finance-record p,
 .admin-finance-ledger p {
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: #475569;
   margin: 0;
   overflow-wrap: anywhere;
 }
+
 .admin-finance-record-head > strong {
-  font-size: 21px;
+  font-size: 20px;
   color: var(--green);
   white-space: nowrap;
 }
+
 .admin-finance-details {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
 }
+
 .admin-finance-details span {
-  font-size: 11px;
+  font-size: 12px;
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
   border-radius: 0;
   padding: 6px 10px;
   overflow-wrap: anywhere;
 }
+
 .admin-finance-wallet {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
 }
+
 .admin-finance-wallet .eyebrow {
   display: flex;
   align-items: center;
   gap: 6px;
 }
+
 .admin-finance-wallet strong {
   display: block;
-  font-size: 21px;
+  font-size: 20px;
   color: var(--green);
-  margin-top: 12px;
+  margin-top: 10px;
 }
+
 .admin-finance-pagination {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 20px 0;
-  font-size: 12px;
-  color: var(--muted);
+  margin: 18px 0;
+  font-size: 13px;
+  color: #475569;
 }
-.admin-finance-empty {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 20px;
+
+.admin-finance-pagination .button {
+  min-height: 44px;
 }
+
+/* Buku Saldo Pelanggan (Ledger) */
 .admin-finance-ledger {
-  margin-top: 22px;
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
+
+.finance-ledger-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.finance-ledger-topbar .button {
+  min-height: 44px;
+}
+
+.finance-ledger-filters {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.4fr) repeat(2, minmax(150px, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.finance-ledger-filters .button {
+  min-height: 44px;
+}
+
 .admin-finance-entry {
   display: flex;
   justify-content: space-between;
@@ -146,45 +378,257 @@
   border-top: 1px solid var(--line);
   padding: 14px 0;
 }
+
 .admin-finance-entry > div:last-child {
   text-align: right;
+  flex-shrink: 0;
 }
+
 .admin-finance-entry strong,
 .admin-finance-entry small {
   display: block;
 }
+
 .admin-finance-entry strong {
-  font-size: 12px;
+  font-size: 14px;
 }
+
 .admin-finance-entry small {
-  font-size: 11px;
-  color: var(--muted);
+  font-size: 12px;
+  color: #475569;
   overflow-wrap: anywhere;
   margin-top: 4px;
 }
+
 .admin-finance-credit {
-  color: var(--green);
+  color: #166534;
+  font-weight: 700;
 }
-@media (max-width: 850px) {
+
+.admin-finance-debit {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+/* Modal Pusat Ekspor Keuangan */
+.finance-export-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.finance-export-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  background: #f8fafc;
+}
+
+.finance-export-label {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+}
+
+.finance-export-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.finance-export-pill {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.finance-export-pill.is-selected {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: #ffffff;
+}
+
+.finance-export-filter-note {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.finance-export-featured {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  margin-bottom: 16px;
+}
+
+.finance-export-featured .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.finance-export-featured h4 {
+  margin: 4px 0;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+.finance-export-featured p {
+  margin: 0;
+  font-size: 13px;
+  color: #334155;
+  max-width: 56ch;
+}
+
+.finance-export-featured .button {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.finance-export-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.finance-export-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+}
+
+.finance-export-card.is-active-tab {
+  border-color: var(--color-ink);
+  box-shadow: inset 3px 0 0 var(--color-ink);
+}
+
+.finance-export-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.finance-export-card-head strong {
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.finance-export-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.finance-export-card small {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+
+.finance-export-card .button {
+  margin-top: auto;
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+}
+
+/* Dialog Konfirmasi Penarikan */
+.finance-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.finance-dialog-actions .button {
+  min-height: 44px;
+}
+
+.finance-dialog-hint {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #475569;
+}
+
+@media (max-width: 960px) {
   .admin-finance-filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .finance-ledger-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-@media (max-width: 620px) {
-  .admin-finance-filter-grid {
+
+@media (max-width: 767px) {
+  .finance-desktop-table {
+    display: none;
+  }
+
+  .finance-mobile-cards {
+    display: grid;
+  }
+
+  .finance-export-controls,
+  .finance-export-grid {
     grid-template-columns: 1fr;
   }
-  .admin-finance-record-head,
-  .admin-finance-wallet {
-    flex-direction: column;
+}
+
+@media (max-width: 620px) {
+  .admin-finance-filter-grid,
+  .finance-ledger-filters {
+    grid-template-columns: 1fr;
   }
+
+  .admin-finance-record-head,
+  .admin-finance-wallet,
   .admin-finance-entry {
     flex-direction: column;
+    align-items: flex-start;
   }
+
+  .admin-finance-record-meta {
+    align-items: flex-start;
+  }
+
+  .admin-finance-badges {
+    justify-content: flex-start;
+  }
+
   .admin-finance-entry > div:last-child {
     text-align: left;
   }
-  .admin-finance-pagination .button {
-    font-size: 11px;
+
+  .finance-filter-actions .admin-results-count {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .admin-finance-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
   }
 }

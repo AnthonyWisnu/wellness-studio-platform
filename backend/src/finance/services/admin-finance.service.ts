@@ -6,7 +6,22 @@ import { escapeLike } from '../../shared/validators/input-helpers';
 import type { DatedPageFilter, SearchPageFilter } from '../../shared/dto/pagination.dto';
 import { PaymentsService } from '../../payments/payments';
 import type { BookingFilter, LedgerFilter, PaymentFilter } from '../dto/finance-filter.dto';
-import { buildPaymentsCsv, MAX_PAYMENT_EXPORT_ROWS, type PaymentExportRow } from '../utils/csv';
+import {
+  buildPaymentsCsv,
+  MAX_PAYMENT_EXPORT_ROWS,
+  type PaymentExportRow,
+} from '../utils/csv';
+
+export type FinanceExportResult = {
+  body: string | Buffer;
+  contentType: string;
+  extension: 'csv' | 'xlsx';
+  filenamePrefix: string;
+  truncated: boolean;
+  rowCount: number;
+  limit: number;
+  timezone: string;
+};
 
 export type PaymentsCsvExportResult = {
   csv: string;
@@ -22,7 +37,7 @@ function pageOf(filter: SearchPageFilter) {
   return { page: filter.page ?? 1, limit: filter.limit ?? 20 };
 }
 
-function datesOf(filter: DatedPageFilter) {
+export function validateDateRange(filter: Pick<DatedPageFilter, 'from' | 'to'>) {
   if (filter.from && filter.to && filter.from > filter.to) {
     throw new BadRequestException('Tanggal awal tidak boleh setelah tanggal akhir');
   }
@@ -43,18 +58,41 @@ export class AdminFinanceService {
     @Optional() private readonly audit?: AuditService,
   ) {}
 
-  async listBookings(filter: BookingFilter) {
-    const { page, limit } = pageOf(filter);
-    const [from, to] = datesOf(filter);
-    const values = [filter.q?.trim() ? escapeLike(filter.q.trim()) : null, filter.status ?? null, from, to];
-    const where = `FROM bookings b JOIN app_users u ON u.id=b.customer_id
+  bookingsWhereClause(): string {
+    return `FROM bookings b JOIN app_users u ON u.id=b.customer_id
       JOIN class_sessions s ON s.id=b.session_id JOIN class_types t ON t.id=s.class_type_id
       LEFT JOIN payment_transactions p ON p.booking_id=b.id
-      WHERE ($1::text IS NULL OR u.full_name ILIKE '%'||$1||'%' ESCAPE '\\' OR u.email::text ILIKE '%'||$1||'%' ESCAPE '\\')
+      WHERE ($1::text IS NULL OR u.full_name ILIKE '%'||$1||'%' ESCAPE '\\' OR u.email::text ILIKE '%'||$1||'%' ESCAPE '\\' OR COALESCE(p.order_id,'') ILIKE '%'||$1||'%' ESCAPE '\\')
         AND ($2::text IS NULL OR b.status=$2) AND ($3::date IS NULL OR s.local_date >= $3::date)
         AND ($4::date IS NULL OR s.local_date <= $4::date)`;
+  }
+
+  bookingFilterValues(filter: BookingFilter) {
+    const [from, to] = validateDateRange(filter);
+    return [filter.q?.trim() ? escapeLike(filter.q.trim()) : null, filter.status ?? null, from, to];
+  }
+
+  async listBookings(filter: BookingFilter) {
+    const { page, limit } = pageOf(filter);
+    const values = this.bookingFilterValues(filter);
+    const where = this.bookingsWhereClause();
     const [total, rows] = await Promise.all([
-      this.db.query<{ count: number }>(`SELECT count(*)::int AS count ${where}`, values),
+      this.db.query<{
+        count: number;
+        confirmedRevenueIdr?: string;
+        confirmedCount?: number;
+        pendingCount?: number;
+        cancelledCount?: number;
+      }>(
+        `SELECT
+           count(*)::int AS count,
+           COALESCE(SUM(b.price_idr) FILTER (WHERE b.status='confirmed'), 0)::text AS "confirmedRevenueIdr",
+           COUNT(*) FILTER (WHERE b.status='confirmed')::int AS "confirmedCount",
+           COUNT(*) FILTER (WHERE b.status='pending_payment')::int AS "pendingCount",
+           COUNT(*) FILTER (WHERE b.status='cancelled')::int AS "cancelledCount"
+         ${where}`,
+        values,
+      ),
       this.db.query(
         `SELECT b.id,b.customer_id AS "customerId",u.full_name AS "customerName",u.email AS "customerEmail",
           b.status,b.source,b.price_idr AS "priceIdr",b.wallet_reserved_idr AS "walletReservedIdr",
@@ -66,19 +104,34 @@ export class AdminFinanceService {
         [...values, limit, (page - 1) * limit],
       ),
     ]);
-    return { items: rows.rows, page, limit, total: total.rows[0].count };
+    const agg = total.rows[0];
+    return {
+      items: rows.rows,
+      page,
+      limit,
+      total: agg.count,
+      summary: {
+        confirmedRevenueIdr: Number(agg.confirmedRevenueIdr || 0),
+        confirmedCount: Number(agg.confirmedCount ?? rows.rows.filter((r) => r.status === 'confirmed').length),
+        pendingCount: Number(agg.pendingCount ?? 0),
+        cancelledCount: Number(agg.cancelledCount ?? 0),
+      },
+    };
   }
 
-  private paymentsWhereClause(): string {
+  paymentsWhereClause(): string {
     return `FROM payment_transactions p LEFT JOIN bookings b ON b.id=p.booking_id
       LEFT JOIN class_sessions s ON s.id=b.session_id LEFT JOIN class_types t ON t.id=s.class_type_id
       LEFT JOIN package_purchases pp ON pp.id=p.package_purchase_id
       LEFT JOIN package_options po ON po.id=pp.package_option_id
       LEFT JOIN event_registrations er ON er.id=p.event_registration_id
       LEFT JOIN event_activities ea ON ea.id=er.activity_id
-      JOIN app_users u ON u.id=COALESCE(b.customer_id,pp.customer_id,er.customer_id)
+      LEFT JOIN app_users u ON u.id=COALESCE(b.customer_id,pp.customer_id,er.customer_id)
       CROSS JOIN studio st WHERE st.id=1
-        AND ($1::text IS NULL OR u.full_name ILIKE '%'||$1||'%' ESCAPE '\\' OR u.email::text ILIKE '%'||$1||'%' ESCAPE '\\' OR p.order_id ILIKE '%'||$1||'%' ESCAPE '\\')
+        AND ($1::text IS NULL
+          OR COALESCE(u.full_name, er.guest_name, '') ILIKE '%'||$1||'%' ESCAPE '\\'
+          OR COALESCE(u.email::text, er.guest_email::text, '') ILIKE '%'||$1||'%' ESCAPE '\\'
+          OR p.order_id ILIKE '%'||$1||'%' ESCAPE '\\')
         AND ($2::text IS NULL OR p.status=$2)
         AND ($3::text IS NULL OR ($3='class' AND p.booking_id IS NOT NULL) OR ($3='package' AND p.package_purchase_id IS NOT NULL) OR ($3='event' AND p.event_registration_id IS NOT NULL))
         AND ($4::date IS NULL OR (p.created_at AT TIME ZONE st.timezone)::date >= $4::date)
@@ -86,8 +139,8 @@ export class AdminFinanceService {
         AND ($6::boolean IS NULL OR p.needs_finance_review = $6)`;
   }
 
-  private paymentFilterValues(filter: PaymentFilter) {
-    const [from, to] = datesOf(filter);
+  paymentFilterValues(filter: PaymentFilter) {
+    const [from, to] = validateDateRange(filter);
     return [
       filter.q?.trim() ? escapeLike(filter.q.trim()) : null,
       filter.status ?? null,
@@ -103,21 +156,53 @@ export class AdminFinanceService {
     const values = this.paymentFilterValues(filter);
     const where = this.paymentsWhereClause();
     const [total, rows] = await Promise.all([
-      this.db.query<{ count: number }>(`SELECT count(*)::int AS count ${where}`, values),
+      this.db.query<{
+        count: number;
+        cleanRevenueIdr?: string;
+        cleanCount?: number;
+        pendingCount?: number;
+        reviewCount?: number;
+        reviewAmountIdr?: string;
+      }>(
+        `SELECT
+           count(*)::int AS count,
+           COALESCE(SUM(p.gross_amount_idr) FILTER (WHERE p.status = 'success' AND p.needs_finance_review = false), 0)::text AS "cleanRevenueIdr",
+           COUNT(*) FILTER (WHERE p.status = 'success' AND p.needs_finance_review = false)::int AS "cleanCount",
+           COUNT(*) FILTER (WHERE p.status = 'pending')::int AS "pendingCount",
+           COUNT(*) FILTER (WHERE p.needs_finance_review = true)::int AS "reviewCount",
+           COALESCE(SUM(p.gross_amount_idr) FILTER (WHERE p.needs_finance_review = true), 0)::text AS "reviewAmountIdr"
+         ${where}`,
+        values,
+      ),
       this.db.query(
         `SELECT p.id,p.order_id AS "orderId",p.gross_amount_idr AS "grossAmountIdr",p.status,
           p.provider_status AS "providerStatus",p.needs_finance_review AS "needsFinanceReview",p.review_note AS "reviewNote",
           p.created_at AS "createdAt",p.updated_at AS "updatedAt",
           p.booking_id AS "bookingId",p.package_purchase_id AS "packagePurchaseId",p.event_registration_id AS "eventRegistrationId",
           CASE WHEN p.booking_id IS NOT NULL THEN 'class' WHEN p.event_registration_id IS NOT NULL THEN 'event' ELSE 'package' END AS kind,
-          u.id AS "customerId",u.full_name AS "customerName",u.email AS "customerEmail",
+          u.id AS "customerId",
+          COALESCE(u.full_name, er.guest_name, 'Pelanggan') AS "customerName",
+          COALESCE(u.email::text, er.guest_email::text, '-') AS "customerEmail",
           COALESCE(t.title,ea.title) AS "classTitle",COALESCE(s.local_date,ea.local_date)::text AS "localDate",pp.amount_idr AS "packageAmountIdr",
           COALESCE(pp.duration_months,po.duration_months) AS "durationMonths" ${where}
           ORDER BY p.created_at DESC,p.id DESC LIMIT $7 OFFSET $8`,
         [...values, limit, (page - 1) * limit],
       ),
     ]);
-    return { items: rows.rows, page, limit, total: total.rows[0].count };
+    const agg = total.rows[0];
+    return {
+      items: rows.rows,
+      page,
+      limit,
+      total: agg.count,
+      summary: {
+        cleanRevenueIdr: Number(agg.cleanRevenueIdr || 0),
+        cleanCount: Number(agg.cleanCount || 0),
+        pendingCount: Number(agg.pendingCount || 0),
+        reviewCount: Number(agg.reviewCount || 0),
+        reviewAmountIdr: Number(agg.reviewAmountIdr || 0),
+      },
+    };
   }
 
   async exportPaymentsCsv(filter: PaymentFilter): Promise<PaymentsCsvExportResult> {
@@ -132,8 +217,9 @@ export class AdminFinanceService {
                 p.review_note AS "reviewNote",
                 p.created_at AS "createdAt",
                 CASE WHEN p.booking_id IS NOT NULL THEN 'Kelas' WHEN p.event_registration_id IS NOT NULL THEN 'Event' ELSE 'Paket Membership' END AS kind,
-                u.full_name AS "customerName", u.email AS "customerEmail",
-                COALESCE(t.title, ea.title, 'Membership ' || COALESCE(pp.duration_months, po.duration_months) || ' Bulan') AS "itemName"
+                COALESCE(u.full_name, er.guest_name, 'Pelanggan') AS "customerName",
+                COALESCE(u.email::text, er.guest_email::text, '-') AS "customerEmail",
+                COALESCE(t.title, ea.title, 'Membership ' || COALESCE(pp.duration_months::text, po.duration_months::text, '-') || ' Bulan') AS "itemName"
          ${where}
          ORDER BY p.created_at DESC, p.id DESC LIMIT $7`,
         [...values, MAX_PAYMENT_EXPORT_ROWS + 1],
@@ -200,13 +286,28 @@ export class AdminFinanceService {
     return { orderId: trimmed, ...result };
   }
 
+  walletsWhereClause(): string {
+    return `FROM wallet_accounts w JOIN app_users u ON u.id=w.customer_id
+      WHERE ($1::text IS NULL OR u.full_name ILIKE '%'||$1||'%' ESCAPE '\\' OR u.email::text ILIKE '%'||$1||'%' ESCAPE '\\')`;
+  }
+
   async listWallets(filter: SearchPageFilter) {
     const { page, limit } = pageOf(filter);
     const q = filter.q?.trim() ? escapeLike(filter.q.trim()) : null;
-    const where = `FROM wallet_accounts w JOIN app_users u ON u.id=w.customer_id
-      WHERE ($1::text IS NULL OR u.full_name ILIKE '%'||$1||'%' ESCAPE '\\' OR u.email::text ILIKE '%'||$1||'%' ESCAPE '\\')`;
+    const where = this.walletsWhereClause();
     const [total, rows] = await Promise.all([
-      this.db.query<{ count: number }>(`SELECT count(*)::int AS count ${where}`, [q]),
+      this.db.query<{
+        count: number;
+        totalBalanceIdr?: string;
+        positiveWalletsCount?: number;
+      }>(
+        `SELECT
+           count(*)::int AS count,
+           COALESCE(SUM(w.balance_idr), 0)::text AS "totalBalanceIdr",
+           COUNT(*) FILTER (WHERE w.balance_idr > 0)::int AS "positiveWalletsCount"
+         ${where}`,
+        [q],
+      ),
       this.db.query<{ customerId: string; customerName: string; customerEmail: string; balanceIdr: string; updatedAt: Date }>(
         `SELECT w.customer_id AS "customerId",u.full_name AS "customerName",u.email AS "customerEmail",
           w.balance_idr AS "balanceIdr",w.updated_at AS "updatedAt" ${where}
@@ -214,12 +315,22 @@ export class AdminFinanceService {
         [q, limit, (page - 1) * limit],
       ),
     ]);
-    return { items: rows.rows.map((row) => ({ ...row, balanceIdr: Number(row.balanceIdr) })), page, limit, total: total.rows[0].count };
+    const agg = total.rows[0];
+    return {
+      items: rows.rows.map((row) => ({ ...row, balanceIdr: Number(row.balanceIdr) })),
+      page,
+      limit,
+      total: agg.count,
+      summary: {
+        totalBalanceIdr: Number(agg.totalBalanceIdr || 0),
+        positiveWalletsCount: Number(agg.positiveWalletsCount ?? 0),
+      },
+    };
   }
 
   async listWalletEntries(customerId: string, filter: LedgerFilter) {
     const { page, limit } = pageOf(filter);
-    const [from, to] = datesOf(filter);
+    const [from, to] = validateDateRange(filter);
     const account = await this.db.query<{ customerId: string; customerName: string; customerEmail: string; balanceIdr: string }>(
       `SELECT w.customer_id AS "customerId",u.full_name AS "customerName",u.email AS "customerEmail",w.balance_idr AS "balanceIdr"
        FROM wallet_accounts w JOIN app_users u ON u.id=w.customer_id WHERE w.customer_id=$1`,

@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveContentMode, validateContentMode } from './validate-content-mode.mjs'
 
-test('mode demo lulus pada konfigurasi contoh & aset sementara <= 200 KB', () => {
+test('GL-10: mode demo lulus pada konfigurasi contoh & aset sementara <= 200 KB', () => {
   const result = validateContentMode({ mode: 'demo' })
   assert.equal(result.mode, 'demo')
   assert.equal(result.ok, true, `Ekspektasi lulus mode demo, namun ditemukan error: ${result.errors.join('; ')}`)
 })
 
-test('mode production GAGAL keras saat masih ada data contoh, draf hukum, atau aset sementara', () => {
+test('GL-10 & GL-11: mode production GAGAL keras saat masih ada data contoh, draf hukum, atau aset sementara', () => {
   const result = validateContentMode({ mode: 'production' })
   assert.equal(result.mode, 'production')
   assert.equal(result.ok, false)
@@ -22,7 +22,7 @@ test('mode production GAGAL keras saat masih ada data contoh, draf hukum, atau a
   )
 })
 
-test('mode production LULUS penuh ketika seluruh data studio, dokumen legal, dan aset sudah final', () => {
+test('GL-10 & GL-11: mode production LULUS penuh ketika seluruh data studio, dokumen legal, dan aset sudah final', () => {
   const cleanProfile = {
     contentStatus: 'final',
     legalStatus: 'approved',
@@ -61,7 +61,7 @@ test('mode production LULUS penuh ketika seluruh data studio, dokumen legal, dan
   assert.equal(result.ok, true, `Ekspektasi lulus mode production, error: ${result.errors.join('; ')}`)
 })
 
-test('resolveContentMode menolak nilai mode tidak dikenal', () => {
+test('GL-10: resolveContentMode menolak nilai mode tidak dikenal', () => {
   assert.equal(resolveContentMode([], {}), 'demo')
   assert.equal(resolveContentMode(['--mode=production'], {}), 'production')
   assert.throws(() => resolveContentMode([], { VITE_CONTENT_MODE: 'staging_invalid' }), /tidak valid/)

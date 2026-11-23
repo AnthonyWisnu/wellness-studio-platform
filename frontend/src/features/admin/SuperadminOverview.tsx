@@ -1,115 +1,135 @@
-import { useEffect, useState } from 'react'
-import { ArrowUpRight, CreditCard, Radio, Tent, UsersRound } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { api, type ExecutiveMetricsResponse } from '../../shared/api'
+import { AdminStateBox } from '../../shared/components/AdminStateBox'
+import { AdminTabBar, type AdminTabItem } from '../../shared/components/AdminTabBar'
+import { errorMessage } from '../../shared/errors'
+import { localTime } from '../../shared/format'
+import { ActionRequiredBanner } from './overview/ActionRequiredBanner'
 import { CategoryBreakdownCard } from './overview/CategoryBreakdownCard'
+import { ExecutiveKpiGrid } from './overview/ExecutiveKpiGrid'
+import { StudioPulseCard } from './overview/StudioPulseCard'
 import { WeeklyOccupancyChart } from './overview/WeeklyOccupancyChart'
+import './overview/SuperadminOverview.css'
 
-export function SuperadminOverview({ go }: { go?: (path: string) => void }) {
+type DetailTabId = 'categories' | 'operations'
+
+const DETAIL_TABS: AdminTabItem<DetailTabId>[] = [
+  { id: 'categories', label: 'Distribusi Kategori' },
+  { id: 'operations', label: 'Operasional & Event' },
+]
+
+export function SuperadminOverview({
+  timezone = 'Asia/Makassar',
+  go,
+}: {
+  timezone?: string
+  go?: (path: string) => void
+}) {
   const [data, setData] = useState<ExecutiveMetricsResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState('')
+  const [detailTab, setDetailTab] = useState<DetailTabId>('categories')
 
-  useEffect(() => {
-    let active = true
-    void (async () => {
-      try {
-        const res = await api<ExecutiveMetricsResponse>('/admin/executive-metrics')
-        if (active) setData(res)
-      } catch {
-        // Biarkan null
-      } finally {
-        if (active) setLoading(false)
-      }
-    })()
-    return () => {
-      active = false
+  const loadMetrics = useCallback(async (fresh = false) => {
+    if (fresh) setRefreshing(true)
+    else setLoading(true)
+    setError('')
+    try {
+      const path = fresh ? '/admin/executive-metrics?fresh=1' : '/admin/executive-metrics'
+      const res = await api<ExecutiveMetricsResponse>(path)
+      setData(res)
+    } catch (problem) {
+      setError(errorMessage(problem, 'Gagal memuat ringkasan eksekutif studio.'))
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
     }
   }, [])
 
-  const totalRevenue = data?.totalRevenueIdr ?? 0
-  const monthlyRevenue = data?.monthlyRevenueIdr ?? 0
-  const monthlyTx = data?.monthlyTransactionsCount ?? 0
-  const disputedCount = data?.disputedTransactionsCount ?? 0
-  const disputedAmount = data?.disputedAmountIdr ?? 0
-  const completedPayout = data?.completedPayoutAmountIdr ?? 0
-  const completedPayoutCount = data?.completedPayoutCount ?? 0
-  const pendingPayoutCount = data?.pendingPayoutCount ?? 0
-  const avgOccupancy = data?.avgOccupancyPct ?? 0
+  useEffect(() => {
+    void loadMetrics(false)
+  }, [loadMetrics])
+
+  if (loading && !data) {
+    return (
+      <div className="superadmin-cockpit">
+        <AdminStateBox
+          variant="loading"
+          message="Memuat ringkasan eksekutif studio (pendapatan bersih, okupansi kelas, pencairan, dan prioritas operasional)..."
+        />
+      </div>
+    )
+  }
+
+  if (error && !data) {
+    return (
+      <div className="superadmin-cockpit">
+        <AdminStateBox
+          variant="error"
+          message={error}
+          action={
+            <button type="button" className="button button-primary" onClick={() => void loadMetrics(true)}>
+              Coba lagi
+            </button>
+          }
+        />
+      </div>
+    )
+  }
+
+  if (!data) return null
 
   return (
     <div className="superadmin-cockpit">
-      <div className="metrics-grid">
-        <div className="metric-card">
-          <span className="metric-label">Pendapatan Kotor Gateway</span>
-          <strong className="metric-value">
-            {loading ? '...' : `Rp ${totalRevenue.toLocaleString('id-ID')}`}
-          </strong>
-          <span className="metric-hint positive">
-            Bulan ini: Rp {monthlyRevenue.toLocaleString('id-ID')} ({monthlyTx} transaksi, sebelum MDR)
-          </span>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Total Pencairan Selesai</span>
-          <strong className="metric-value">
-            {loading ? '...' : `Rp ${completedPayout.toLocaleString('id-ID')}`}
-          </strong>
-          <span className="metric-hint">
-            {completedPayoutCount} pencairan selesai · {pendingPayoutCount} menunggu proses
-          </span>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Transaksi Perlu Tinjauan</span>
-          <strong className="metric-value">{loading ? '...' : disputedCount}</strong>
-          <span className={`metric-hint${disputedCount > 0 ? ' warning' : ''}`}>
-            {disputedCount > 0
-              ? `Senilai Rp ${disputedAmount.toLocaleString('id-ID')} (dispute/refund Midtrans)`
-              : 'Tidak ada sengketa pembayaran aktif'}
-          </span>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Rata-rata Okupansi Matras</span>
-          <strong className="metric-value">{loading ? '...' : `${avgOccupancy}%`}</strong>
-          <span className="metric-hint positive">Keterisian sesi kelas bulan berjalan</span>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Pendaftar Event Baru (Leads)</span>
-          <strong className="metric-value">{loading ? '...' : (data?.eventLeadsCount ?? 0)}</strong>
-          <span className="metric-hint">
-            Non-member dari {data?.totalEventRegistrations ?? 0} total registrasi
-          </span>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Instruktur Aktif</span>
-          <strong className="metric-value">{loading ? '...' : (data?.activeCoaches ?? 0)}</strong>
-          <span className="metric-hint">Pelatih aktif terdaftar di studio</span>
-        </div>
+      <div className="cockpit-topbar">
+        <span className="cockpit-updated">
+          {data.generatedAt
+            ? `Data terakhir diperbarui pukul ${localTime(data.generatedAt, timezone)}`
+            : 'Ringkasan operasional studio'}
+        </span>
+        <button
+          type="button"
+          className="button button-outline cockpit-refresh-btn"
+          disabled={refreshing}
+          onClick={() => void loadMetrics(true)}
+        >
+          <RefreshCw size={15} aria-hidden="true" />
+          {refreshing ? 'Memperbarui...' : 'Perbarui Data'}
+        </button>
       </div>
 
-      <div className="analytics-dual-grid">
-        <WeeklyOccupancyChart weekly={data?.weeklyOccupancy ?? []} avgOccupancyPct={avgOccupancy} />
-        <CategoryBreakdownCard categories={data?.categories ?? []} />
-      </div>
+      {error && (
+        <div className="panel live-error" role="alert">
+          {error}
+        </div>
+      )}
 
-      <div className="card cockpit-actions-card">
-        <div className="card-head">
-          <div>
-            <h3>Pintasan Strategis Pemilik Studio</h3>
-            <p>Akses cepat ke konfigurasi sentral dan otorisasi wewenang tim.</p>
-          </div>
-        </div>
-        <div className="quick-action-grid">
-          <button className="button button-outline" onClick={() => go?.('/dashboard/accounts')}>
-            <UsersRound size={16} /> Kelola Hak Akses Staf <ArrowUpRight size={14} />
-          </button>
-          <button className="button button-outline" onClick={() => go?.('/dashboard/policy')}>
-            <CreditCard size={16} /> Aturan & Prefix Studio <ArrowUpRight size={14} />
-          </button>
-          <button className="button button-outline" onClick={() => go?.('/dashboard/events')}>
-            <Tent size={16} /> Kelola Event Komunitas <ArrowUpRight size={14} />
-          </button>
-          <button className="button button-outline" onClick={() => go?.('/dashboard/payment')}>
-            <Radio size={16} /> Pengaturan Midtrans <ArrowUpRight size={14} />
-          </button>
-        </div>
+      <ActionRequiredBanner data={data} timezone={timezone} go={go} />
+
+      <ExecutiveKpiGrid data={data} />
+
+      <WeeklyOccupancyChart
+        weekly={data.weeklyOccupancy}
+        weeklyAvgOccupancyPct={data.weeklyAvgOccupancyPct ?? data.avgOccupancyPct}
+      />
+
+      <div className="cockpit-detail-section">
+        <AdminTabBar
+          items={DETAIL_TABS}
+          activeId={detailTab}
+          ariaLabel="Detail analitik studio"
+          onChange={setDetailTab}
+        />
+        {detailTab === 'categories' ? (
+          <CategoryBreakdownCard
+            categories={data.categories}
+            categoryBasis={data.categoryBasis}
+          />
+        ) : (
+          <StudioPulseCard data={data} go={go} />
+        )}
       </div>
     </div>
   )

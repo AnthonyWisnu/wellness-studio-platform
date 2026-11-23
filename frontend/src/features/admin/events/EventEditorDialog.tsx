@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { api } from '../../../shared/api'
+import { useConfirm } from '../../../shared/confirm-context'
 import { errorMessage } from '../../../shared/errors'
 import { useAccessibleModal } from '../../../shared/useAccessibleModal'
 import '../../../shared/components/ModalOverlay.css'
@@ -16,6 +17,7 @@ type Props = {
 }
 
 export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
+  const confirm = useConfirm()
   const [title, setTitle] = useState(event?.title ?? '')
   const [description, setDescription] = useState(event?.description ?? '')
   const [locationName, setLocationName] = useState(event?.locationName ?? '')
@@ -33,6 +35,16 @@ export function EventEditorDialog({ event, onClose, onSaved, show }: Props) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (event && event.status !== 'cancelled' && status === 'cancelled') {
+      const ok = await confirm({
+        title: `Batalkan event "${event.title}"?`,
+        description:
+          'Pembatalan event akan mengembalikan seluruh pembayaran peserta terdaftar ke saldo dompet masing-masing secara otomatis. Tindakan ini tercatat pada log audit.',
+        confirmLabel: 'Ya, batalkan event',
+        tone: 'danger',
+      })
+      if (!ok) return
+    }
     setBusy(true)
     const payload = buildEventPayload({
       title, description, locationName, locationAddress, locationMapsUrl, startDate, endDate, status, activities,

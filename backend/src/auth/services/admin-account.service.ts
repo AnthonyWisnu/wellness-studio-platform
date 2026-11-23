@@ -46,6 +46,7 @@ export class AdminAccountService {
               COALESCE(permissions, '{}') AS permissions,
               password_change_required AS "passwordChangeRequired",
               disabled_at AS "disabledAt",
+              anonymized_at AS "anonymizedAt",
               created_at AS "createdAt"
        FROM app_users
        WHERE ($1::text IS NULL OR email::text ILIKE '%'||$1||'%' ESCAPE '\\' OR full_name ILIKE '%'||$1||'%' ESCAPE '\\')
@@ -111,11 +112,14 @@ export class AdminAccountService {
     body: UpdateStaffPermissionsDto,
     req: AuthRequest,
   ) {
-    const target = await this.db.query<{ id: string; role: string }>(
-      'SELECT id, role FROM app_users WHERE id = $1',
+    const target = await this.db.query<{ id: string; role: string; anonymized_at?: Date | null }>(
+      'SELECT id, role, anonymized_at FROM app_users WHERE id = $1',
       [id],
     );
     if (!target.rows[0]) throw new NotFoundException('Akun staf tidak ditemukan');
+    if (target.rows[0].anonymized_at) {
+      throw new ConflictException('Akun telah dihapus dan dianonimkan secara permanen sesuai permintaan privasi');
+    }
     if (target.rows[0].role !== 'admin') {
       throw new BadRequestException(
         'Pengaturan hak akses modular hanya dapat diterapkan pada akun staf dengan peran Admin',
@@ -146,11 +150,20 @@ export class AdminAccountService {
     const nextEmail = body.email.trim().toLowerCase();
     try {
       return await this.db.transaction(async (client) => {
-        const target = await client.query<{ id: string; full_name: string; email: string; role: string }>(
-          'SELECT id, full_name, email, role FROM app_users WHERE id = $1 FOR UPDATE',
+        const target = await client.query<{
+          id: string;
+          full_name: string;
+          email: string;
+          role: string;
+          anonymized_at?: Date | null;
+        }>(
+          'SELECT id, full_name, email, role, anonymized_at FROM app_users WHERE id = $1 FOR UPDATE',
           [id],
         );
         if (!target.rows[0]) throw new NotFoundException('Akun tidak ditemukan');
+        if (target.rows[0].anonymized_at) {
+          throw new ConflictException('Akun telah dihapus dan dianonimkan secara permanen sesuai permintaan privasi');
+        }
         if (target.rows[0].role === 'superadmin' && target.rows[0].id !== adminId) {
           throw new ForbiddenException(
             'Profil akun Superadmin lain tidak dapat diubah melalui API web; gunakan CLI owner:provision di server',
@@ -201,15 +214,31 @@ export class AdminAccountService {
       throw new ForbiddenException('Tidak dapat mengubah status aktif akun sendiri');
     }
     return this.db.transaction(async (client) => {
-      const target = await client.query<{ id: string; role: string }>(
-        'SELECT id, role FROM app_users WHERE id = $1 FOR UPDATE',
+      const target = await client.query<{ id: string; role: string; anonymized_at?: Date | null }>(
+        'SELECT id, role, anonymized_at FROM app_users WHERE id = $1 FOR UPDATE',
         [id],
       );
       if (!target.rows[0]) throw new NotFoundException('Akun tidak ditemukan');
+      if (target.rows[0].anonymized_at) {
+        throw new ConflictException('Akun telah dihapus dan dianonimkan secara permanen sesuai permintaan privasi');
+      }
       if (target.rows[0].role === 'superadmin') {
         throw new ForbiddenException(
           'Status aktif akun Superadmin lain tidak dapat diubah melalui API web; gunakan CLI owner:provision di server',
         );
+      }
+      if (body.disabled && target.rows[0].role === 'coach') {
+        const upcoming = await client.query(
+          `SELECT 1 FROM class_sessions
+           WHERE coach_id = $1 AND status = 'scheduled' AND ends_at > now()
+           LIMIT 1`,
+          [id],
+        );
+        if (upcoming.rowCount) {
+          throw new ConflictException(
+            'Pelatih masih memiliki sesi kelas terjadwal ke depan. Alihkan pelatih sesi tersebut terlebih dahulu sebelum menonaktifkan akun.',
+          );
+        }
       }
       await client.query(
         'UPDATE app_users SET disabled_at = CASE WHEN $1 THEN now() ELSE NULL END, updated_at = now() WHERE id = $2',
@@ -248,11 +277,14 @@ export class AdminAccountService {
     if (id === admin.id) throw new ForbiddenException('Gunakan menu ganti kata sandi untuk akun sendiri');
     const temporaryPassword = randomBytes(18).toString('base64url');
     await this.db.transaction(async (client) => {
-      const target = await client.query<{ role: string; email?: string }>(
-        'SELECT role, email FROM app_users WHERE id=$1 FOR UPDATE',
+      const target = await client.query<{ role: string; email?: string; anonymized_at?: Date | null }>(
+        'SELECT role, email, anonymized_at FROM app_users WHERE id=$1 FOR UPDATE',
         [id],
       );
       if (!target.rows[0]) throw new NotFoundException('Akun tidak ditemukan');
+      if (target.rows[0].anonymized_at) {
+        throw new ConflictException('Akun telah dihapus dan dianonimkan secara permanen sesuai permintaan privasi');
+      }
       if (admin.role !== 'superadmin' && !['customer', 'coach'].includes(target.rows[0].role)) {
         throw new ForbiddenException('Anda tidak berhak mereset akun ini');
       }

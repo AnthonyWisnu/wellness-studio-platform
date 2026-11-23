@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PoolClient } from 'pg';
 import { Db } from '../shared/db';
 import { normalizeIdempotencyKey } from '../shared/validators/input-helpers';
+import { notDeletedSql } from '../shared/utils/soft-delete';
 import { PaymentsService } from '../payments/payments';
 import { EVENT_CHECKOUT_MINUTES, refundCancelledEvent } from './event-payment-state';
 
@@ -39,7 +40,7 @@ export class EventCheckoutService {
         `SELECT e.id, s.timezone, COALESCE(s.booking_code_prefix, 'WEL') AS prefix
          FROM community_events e
          CROSS JOIN studio s
-         WHERE e.slug = $1 AND e.status = 'published' AND s.id = 1
+         WHERE e.slug = $1 AND e.status = 'published' AND ${notDeletedSql('e')} AND s.id = 1
          FOR SHARE OF e`,
         [slug],
       );

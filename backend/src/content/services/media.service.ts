@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Db } from '../../shared/db';
+import { AuditService } from '../../shared/audit.service';
+import type { AuthRequest } from '../../shared/security';
 import {
   deleteMediaFile,
   detectRasterImage,
@@ -12,7 +14,14 @@ import {
 
 @Injectable()
 export class MediaService {
-  constructor(private readonly db: Db) {}
+  private readonly audit: AuditService;
+
+  constructor(
+    private readonly db: Db,
+    @Optional() audit?: AuditService,
+  ) {
+    this.audit = audit ?? new AuditService(db);
+  }
 
   async readPublicImage(id: string) {
     const found = await this.db.query<{ storage_path: string; mime_type: string }>(
@@ -72,12 +81,12 @@ export class MediaService {
     };
   }
 
-  async removePublicMedia(id: string) {
+  async removePublicMedia(id: string, actorId?: string, req?: AuthRequest) {
     let storagePath: string;
     try {
       storagePath = await this.db.transaction(async (client) => {
-        const found = await client.query<{ storage_path: string }>(
-          "SELECT storage_path FROM media_assets WHERE id = $1 AND purpose = 'public' FOR UPDATE",
+        const found = await client.query<{ storage_path: string; filename?: string }>(
+          "SELECT storage_path, filename FROM media_assets WHERE id = $1 AND purpose = 'public' FOR UPDATE",
           [id],
         );
         if (!found.rows[0]) throw new NotFoundException('Gambar tidak ditemukan');
@@ -93,6 +102,17 @@ export class MediaService {
           throw new ConflictException('Gambar masih digunakan oleh konten publik atau banner event');
         }
         await client.query("DELETE FROM media_assets WHERE id = $1 AND purpose = 'public'", [id]);
+        await this.audit.record(
+          {
+            actorId: actorId ?? null,
+            action: 'delete_public_media',
+            resourceType: 'media_asset',
+            resourceId: id,
+            metadata: found.rows[0].filename ? { filename: found.rows[0].filename } : undefined,
+            req,
+          },
+          client,
+        );
         return found.rows[0].storage_path;
       });
     } catch (error) {

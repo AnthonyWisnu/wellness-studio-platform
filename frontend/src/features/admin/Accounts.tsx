@@ -71,6 +71,7 @@ export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor
       </div>
 
       <div className="panel admin-account-table-wrap">
+        <div className="admin-table-scroll">
         <table className="admin-account-table">
           <thead>
             <tr>
@@ -82,12 +83,16 @@ export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor
           </thead>
           <tbody>
             {state.rows.map((row) => {
+              const isAnonymized = Boolean(row.anonymizedAt)
               const isDisabled = Boolean(row.disabledAt)
-              const canEditProfile = superadmin
-              const canEditPerms = superadmin && row.role === 'admin' && !isDisabled
+              const canEditProfile = superadmin && !isAnonymized
+              const canEditPerms = superadmin && row.role === 'admin' && !isDisabled && !isAnonymized
               const canReset =
-                actor?.id !== row.id && !isDisabled && (superadmin || ['coach', 'customer'].includes(row.role))
-              const canToggleStatus = superadmin && actor?.id !== row.id
+                actor?.id !== row.id &&
+                !isDisabled &&
+                !isAnonymized &&
+                (superadmin || ['coach', 'customer'].includes(row.role))
+              const canToggleStatus = superadmin && actor?.id !== row.id && !isAnonymized
               return (
                 <tr key={row.id}>
                   <td>
@@ -96,7 +101,9 @@ export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor
                   </td>
                   <td><AccountRoleBadges row={row} /></td>
                   <td>
-                    {isDisabled ? (
+                    {isAnonymized ? (
+                      <span className="tag tag-red">Dianonimkan</span>
+                    ) : isDisabled ? (
                       <span className="tag tag-red">Nonaktif</span>
                     ) : row.passwordChangeRequired ? (
                       <span className="tag tag-gold">Perlu ganti sandi</span>
@@ -161,6 +168,7 @@ export function AdminAccountsPanel({ show, actor }: PanelProps & { actor?: Actor
             })}
           </tbody>
         </table>
+        </div>
         {!state.rows.length && <div className="admin-empty-state">Tidak ada akun pada pencarian ini.</div>}
         <div className="admin-pagination">
           <button className="button button-outline" disabled={state.page === 1} onClick={() => state.setPage(state.page - 1)}>

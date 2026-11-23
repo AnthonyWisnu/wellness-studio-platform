@@ -35,6 +35,10 @@ export function getDashboardNavigation(actor: Actor): DashboardGroup[] {
           { id: 'payment', label: 'Gerbang Midtrans' },
         ],
       },
+      {
+        label: 'Akun Saya',
+        items: [{ id: 'profile', label: 'Profil & Keamanan' }],
+      },
     ]
   }
 
@@ -78,6 +82,7 @@ export function getDashboardNavigation(actor: Actor): DashboardGroup[] {
     if (activePerms.includes('studio_content')) systemItems.push({ id: 'content', label: 'Konten Publik' })
     if (systemItems.length > 0) groups.push({ label: 'Pengaturan Studio', items: systemItems })
 
+    groups.push({ label: 'Akun Saya', items: [{ id: 'profile', label: 'Profil & Keamanan' }] })
     return groups
   }
 
@@ -90,6 +95,10 @@ export function getDashboardNavigation(actor: Actor): DashboardGroup[] {
           { id: 'attendance', label: 'Peserta & Absensi' },
           { id: 'events', label: 'Event Komunitas' },
         ],
+      },
+      {
+        label: 'Akun Saya',
+        items: [{ id: 'profile', label: 'Profil & Keamanan' }],
       },
     ]
   }

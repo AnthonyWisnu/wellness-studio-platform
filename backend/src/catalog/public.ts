@@ -4,6 +4,7 @@ import { IsDateString, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator
 import { Type } from 'class-transformer';
 import { Db } from '../shared/db';
 import { AuthRequest, validateSessionActor } from '../shared/security';
+import { notDeletedSql } from '../shared/utils/soft-delete';
 import { resolveMidtransEnvironment } from '../payments/midtrans';
 
 export class SessionFilter {
@@ -43,7 +44,7 @@ export class PublicController {
   @Get('packages')
   @ApiOkResponse({ schema: { example: { monthlyClassQuota: 8, accessLevels: ['beginner', 'intermediate_1', 'intermediate_2'], options: [{ id: 'c1c97f45-40a1-4edb-857a-21d0718780c0', durationMonths: 1, priceIdr: 450000 }] } } })
   async packages() {
-    const result = await this.db.query('SELECT id,duration_months AS "durationMonths",price_idr AS "priceIdr" FROM package_options WHERE active=true ORDER BY duration_months');
+    const result = await this.db.query(`SELECT id,duration_months AS "durationMonths",price_idr AS "priceIdr" FROM package_options WHERE active=true AND ${notDeletedSql()} ORDER BY duration_months`);
     const policy = await this.db.query<{ monthly_class_quota: number }>('SELECT monthly_class_quota FROM studio_policy WHERE studio_id=1');
     if (!policy.rows[0]) throw new ServiceUnavailableException('Konfigurasi studio belum diinisialisasi');
     return { monthlyClassQuota: policy.rows[0].monthly_class_quota, accessLevels: ['beginner', 'intermediate_1', 'intermediate_2'], options: result.rows };
@@ -51,7 +52,7 @@ export class PublicController {
 
   @Get('class-types')
   async classTypes() {
-    const result = await this.db.query('SELECT id,title,category,level,description,duration_minutes AS "durationMinutes",default_price_idr AS "singlePriceIdr" FROM class_types WHERE active=true ORDER BY title');
+    const result = await this.db.query(`SELECT id,title,category,level,description,duration_minutes AS "durationMinutes",default_price_idr AS "singlePriceIdr" FROM class_types WHERE active=true AND ${notDeletedSql()} ORDER BY title`);
     return result.rows;
   }
 

@@ -6,6 +6,10 @@ import { CoachSessionCard } from './CoachSessionCard'
 type Props = {
   sessions: CoachSession[]
   filteredSessions: CoachSession[]
+  todaySessions: CoachSession[]
+  nextSessions: CoachSession[]
+  historySessions: CoachSession[]
+  loading: boolean
   filterTab: CoachFilterTab
   date: string
   searchQuery: string
@@ -23,6 +27,10 @@ type Props = {
 export function CoachSessionsList({
   sessions,
   filteredSessions,
+  todaySessions,
+  nextSessions,
+  historySessions,
+  loading,
   filterTab,
   date,
   searchQuery,
@@ -36,107 +44,176 @@ export function CoachSessionsList({
   onChangeSearch,
   onOpenSession,
 }: Props) {
+  const showGrouped = !date && (filterTab === 'upcoming' || filterTab === 'all')
+
   return (
-    <div className="live-coach-list-view">
-      <div className="live-section-head">
+    <div className="coach-list-stack">
+      <div className="coach-section-head">
         <div>
-          <h2>Kelas yang Anda ajar</h2>
-          <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: '0.88rem' }}>
-            Pilih sesi kelas untuk melihat daftar murid, catatan medis khusus, dan mencatat absensi.
-          </p>
+          <h2>Jadwal Mengajar & Presensi</h2>
+          <p>Sesi hari ini dan berikutnya tampil di atas agar siap dipakai langsung dari ponsel di studio.</p>
         </div>
       </div>
 
-      <div className="live-coach-filter-bar" style={{ marginTop: '16px' }}>
-        <div className="live-coach-tabs">
+      <div className="coach-toolbar">
+        <div className="coach-tab-strip" role="tablist" aria-label="Filter jadwal mengajar">
           <button
             type="button"
-            className={`live-coach-tab-btn ${filterTab === 'all' && !date ? 'active' : ''}`}
-            onClick={() => onSelectTab('all')}
+            role="tab"
+            aria-selected={filterTab === 'upcoming' && !date}
+            className={`coach-tab-btn${filterTab === 'upcoming' && !date ? ' is-active' : ''}`}
+            onClick={() => onSelectTab('upcoming')}
           >
-            Semua ({sessions.length})
+            Aktif & Mendatang ({upcomingCount})
           </button>
           <button
             type="button"
-            className={`live-coach-tab-btn ${filterTab === 'today' && !date ? 'active' : ''}`}
+            role="tab"
+            aria-selected={filterTab === 'today' && !date}
+            className={`coach-tab-btn${filterTab === 'today' && !date ? ' is-active' : ''}`}
             onClick={() => onSelectTab('today')}
           >
             Hari Ini ({todayCount})
           </button>
           <button
             type="button"
-            className={`live-coach-tab-btn ${filterTab === 'upcoming' && !date ? 'active' : ''}`}
-            onClick={() => onSelectTab('upcoming')}
+            role="tab"
+            aria-selected={filterTab === 'completed' && !date}
+            className={`coach-tab-btn${filterTab === 'completed' && !date ? ' is-active' : ''}`}
+            onClick={() => onSelectTab('completed')}
           >
-            Mendatang ({upcomingCount})
+            Riwayat ({completedCount})
           </button>
           <button
             type="button"
-            className={`live-coach-tab-btn ${filterTab === 'completed' && !date ? 'active' : ''}`}
-            onClick={() => onSelectTab('completed')}
+            role="tab"
+            aria-selected={filterTab === 'all' && !date}
+            className={`coach-tab-btn${filterTab === 'all' && !date ? ' is-active' : ''}`}
+            onClick={() => onSelectTab('all')}
           >
-            Selesai ({completedCount})
+            Semua ({sessions.length})
           </button>
         </div>
 
-        <div className="live-coach-search-date-row">
-          <div className="live-coach-search-box">
-            <Search size={14} style={{ color: 'var(--muted)' }} />
+        <div className="coach-filter-inputs">
+          <div className="coach-search-field">
+            <Search size={16} className="coach-search-icon" aria-hidden="true" />
             <input
-              type="text"
-              placeholder="Cari nama kelas..."
+              type="search"
+              placeholder="Cari nama atau kategori kelas..."
+              aria-label="Cari nama atau kategori kelas"
               value={searchQuery}
-              onChange={(e) => onChangeSearch(e.target.value)}
+              onChange={(event) => onChangeSearch(event.target.value)}
             />
             {searchQuery && (
               <button
                 type="button"
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted)' }}
+                className="coach-icon-clear"
+                aria-label="Bersihkan pencarian kelas"
                 onClick={() => onChangeSearch('')}
               >
-                <X size={13} />
+                <X size={16} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <label className="live-coach-filter">
-            Cari kelas pada tanggal tertentu
-            <div className="live-date-input-wrap">
-              <input type="date" value={date} onChange={(e) => onChangeDate(e.target.value)} />
-              {date && (
-                <button
-                  type="button"
-                  className="live-clear-date-btn"
-                  onClick={() => onChangeDate('')}
-                  title="Hapus filter tanggal"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          </label>
+          <div className="coach-date-field">
+            <input
+              type="date"
+              aria-label="Filter tanggal kelas"
+              value={date}
+              onChange={(event) => onChangeDate(event.target.value)}
+            />
+            {date && (
+              <button
+                type="button"
+                className="coach-icon-clear"
+                aria-label="Hapus filter tanggal"
+                onClick={() => onChangeDate('')}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="live-coach-card-grid">
-        {filteredSessions.length ? (
-          filteredSessions.map((session) => (
+      {loading ? (
+        <div className="coach-skeleton-list" role="status" aria-live="polite">
+          <div className="coach-skeleton-card" />
+          <div className="coach-skeleton-card" />
+          <span className="sr-only">Memuat jadwal mengajar...</span>
+        </div>
+      ) : filteredSessions.length === 0 ? (
+        <div className="panel coach-empty-box">
+          <p>{date ? 'Tidak ada sesi mengajar pada tanggal yang dipilih.' : 'Tidak ada jadwal pada kategori ini.'}</p>
+        </div>
+      ) : showGrouped ? (
+        <div className="coach-group-stack">
+          {todaySessions.length > 0 && (
+            <section className="coach-group-block">
+              <h3 className="coach-group-title">Hari Ini & Sedang Berlangsung ({todaySessions.length})</h3>
+              <div className="coach-card-grid">
+                {todaySessions.map((session) => (
+                  <CoachSessionCard
+                    key={session.id}
+                    session={session}
+                    todayStr={todayStr}
+                    timezone={timezone}
+                    featured
+                    onOpen={onOpenSession}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {nextSessions.length > 0 && (
+            <section className="coach-group-block">
+              <h3 className="coach-group-title">Sesi Berikutnya ({nextSessions.length})</h3>
+              <div className="coach-card-grid">
+                {nextSessions.map((session) => (
+                  <CoachSessionCard
+                    key={session.id}
+                    session={session}
+                    todayStr={todayStr}
+                    timezone={timezone}
+                    onOpen={onOpenSession}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {filterTab === 'all' && historySessions.length > 0 && (
+            <section className="coach-group-block">
+              <h3 className="coach-group-title">Riwayat Sesi ({historySessions.length})</h3>
+              <div className="coach-card-grid">
+                {historySessions.map((session) => (
+                  <CoachSessionCard
+                    key={session.id}
+                    session={session}
+                    todayStr={todayStr}
+                    timezone={timezone}
+                    onOpen={onOpenSession}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      ) : (
+        <div className="coach-card-grid">
+          {filteredSessions.map((session) => (
             <CoachSessionCard
               key={session.id}
               session={session}
               todayStr={todayStr}
               timezone={timezone}
+              featured={session.localDate === todayStr}
               onOpen={onOpenSession}
             />
-          ))
-        ) : (
-          <div className="panel" style={{ gridColumn: '1 / -1', padding: '40px 20px', textAlign: 'center' }}>
-            <p style={{ margin: 0, color: 'var(--muted)' }}>
-              {date ? 'Tidak ada kelas pada tanggal yang dipilih.' : 'Tidak ada kelas dalam kategori ini.'}
-            </p>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

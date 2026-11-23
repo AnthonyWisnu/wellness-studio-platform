@@ -1,11 +1,27 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Db } from '../../shared/db';
+import { AuditService } from '../../shared/audit.service';
+import type { AuthRequest } from '../../shared/security';
+import {
+  archiveFilterSql,
+  notDeletedSql,
+  restoreEntity,
+  softDeleteEntity,
+  type ArchiveFilterMode,
+} from '../../shared/utils/soft-delete';
 import { escapeLike } from '../../shared/validators/input-helpers';
 import type { AssignDto, BatchLockerDto, LockerDto, LockerStatusDto, MemberSearch } from '../dto/locker.dto';
 
 @Injectable()
 export class LockersService {
-  constructor(private readonly db: Db) {}
+  private readonly audit: AuditService;
+
+  constructor(
+    private readonly db: Db,
+    @Optional() audit?: AuditService,
+  ) {
+    this.audit = audit ?? new AuditService(db);
+  }
 
   async releaseExpired(): Promise<void> {
     await this.db.query(`UPDATE locker_assignments a SET released_at=now()
@@ -46,11 +62,11 @@ export class LockersService {
     };
   }
 
-  async listAdmin() {
+  async listAdmin(archived: ArchiveFilterMode = 'active') {
     const enabled = (await this.db.query<{ locker_enabled: boolean }>('SELECT locker_enabled FROM studio_policy WHERE studio_id=1'))
       .rows[0].locker_enabled;
     const rows = (
-      await this.db.query(`SELECT l.id,l.code,l.active,a.customer_id AS "customerId",u.full_name AS "customerName",u.email AS "customerEmail",a.assigned_at AS "assignedAt",m.ends_on::text AS "membershipEndsOn"
+      await this.db.query(`SELECT l.id,l.code,l.active,l.deleted_at AS "deletedAt",a.customer_id AS "customerId",u.full_name AS "customerName",u.email AS "customerEmail",a.assigned_at AS "assignedAt",m.ends_on::text AS "membershipEndsOn"
         FROM lockers l
         CROSS JOIN studio st
         LEFT JOIN locker_assignments a ON a.locker_id=l.id AND a.released_at IS NULL
@@ -60,7 +76,7 @@ export class LockersService {
               AND mm.ends_on >= (now() AT TIME ZONE st.timezone)::date
           )
         LEFT JOIN app_users u ON u.id=a.customer_id LEFT JOIN memberships m ON m.id=a.membership_id
-        WHERE st.id=1
+        WHERE st.id=1 AND ${archiveFilterSql(archived, 'l')}
         ORDER BY l.code`)
     ).rows;
     return { enabled, lockers: rows };
@@ -121,7 +137,7 @@ export class LockersService {
       const skippedCodes: string[] = [];
       for (const code of codes) {
         const res = await client.query<{ code: string }>(
-          'INSERT INTO lockers (code) VALUES ($1) ON CONFLICT (code) DO NOTHING RETURNING code',
+          'INSERT INTO lockers (code) VALUES ($1) ON CONFLICT (upper(code)) WHERE deleted_at IS NULL DO NOTHING RETURNING code',
           [code],
         );
         if (res.rows[0]) createdCodes.push(res.rows[0].code);
@@ -138,10 +154,16 @@ export class LockersService {
     }
     try {
       return await this.db.transaction(async (client) => {
-        const locker = await client.query<{ id: string }>('SELECT id FROM lockers WHERE id=$1 FOR UPDATE', [lockerId]);
+        const locker = await client.query<{ id: string }>(
+          `SELECT id FROM lockers WHERE id=$1 AND ${notDeletedSql()} FOR UPDATE`,
+          [lockerId],
+        );
         if (!locker.rows[0]) throw new NotFoundException('Loker tidak ditemukan');
         return (
-          await client.query('UPDATE lockers SET code=$1 WHERE id=$2 RETURNING id,code,active', [code, lockerId])
+          await client.query(
+            `UPDATE lockers SET code=$1 WHERE id=$2 AND ${notDeletedSql()} RETURNING id,code,active`,
+            [code, lockerId],
+          )
         ).rows[0];
       });
     } catch (error) {
@@ -152,9 +174,12 @@ export class LockersService {
     }
   }
 
-  async deleteLocker(lockerId: string) {
+  async deleteLocker(lockerId: string, actorId?: string, req?: AuthRequest) {
     return this.db.transaction(async (client) => {
-      const locker = await client.query<{ id: string }>('SELECT id FROM lockers WHERE id=$1 FOR UPDATE', [lockerId]);
+      const locker = await client.query<{ id: string; code?: string }>(
+        `SELECT id, code FROM lockers WHERE id=$1 AND ${notDeletedSql()} FOR UPDATE`,
+        [lockerId],
+      );
       if (!locker.rows[0]) throw new NotFoundException('Loker tidak ditemukan');
       const activeAssignment = await client.query(
         'SELECT 1 FROM locker_assignments WHERE locker_id=$1 AND released_at IS NULL LIMIT 1',
@@ -163,22 +188,31 @@ export class LockersService {
       if (activeAssignment.rowCount) {
         throw new ConflictException('Loker sedang digunakan member aktif. Lepas penetapan terlebih dahulu.');
       }
-      const anyAssignment = await client.query('SELECT 1 FROM locker_assignments WHERE locker_id=$1 LIMIT 1', [
-        lockerId,
-      ]);
-      if (anyAssignment.rowCount) {
-        throw new ConflictException(
-          'Loker sudah memiliki riwayat pemakaian member sehingga tidak dapat dihapus permanen. Gunakan status Perawatan untuk menonaktifkannya.',
-        );
-      }
-      await client.query('DELETE FROM lockers WHERE id=$1', [lockerId]);
-      return { deleted: true, id: lockerId };
+      await softDeleteEntity(client, {
+        entity: 'lockers',
+        id: lockerId,
+        actorId,
+        audit: this.audit,
+        req,
+        metadata: locker.rows[0].code ? { code: locker.rows[0].code } : undefined,
+      });
+      return { deleted: true, archived: true, id: lockerId };
+    });
+  }
+
+  async restoreLocker(lockerId: string, actorId?: string, req?: AuthRequest) {
+    return this.db.transaction(async (client) => {
+      await restoreEntity(client, { entity: 'lockers', id: lockerId, actorId, audit: this.audit, req });
+      return { restored: true, id: lockerId };
     });
   }
 
   async updateStatus(lockerId: string, body: LockerStatusDto) {
     return this.db.transaction(async (client) => {
-      const locker = await client.query('SELECT id FROM lockers WHERE id=$1 FOR UPDATE', [lockerId]);
+      const locker = await client.query(
+        `SELECT id FROM lockers WHERE id=$1 AND ${notDeletedSql()} FOR UPDATE`,
+        [lockerId],
+      );
       if (!locker.rows[0]) throw new BadRequestException('Loker tidak ditemukan');
       if (!body.active) {
         const assigned = await client.query(
@@ -189,8 +223,12 @@ export class LockersService {
           throw new ConflictException('Loker sedang digunakan. Lepas penetapan sebelum menandai perawatan.');
         }
       }
-      return (await client.query('UPDATE lockers SET active=$1 WHERE id=$2 RETURNING id,code,active', [body.active, lockerId]))
-        .rows[0];
+      return (
+        await client.query(
+          `UPDATE lockers SET active=$1 WHERE id=$2 AND ${notDeletedSql()} RETURNING id,code,active`,
+          [body.active, lockerId],
+        )
+      ).rows[0];
     });
   }
 
@@ -202,9 +240,10 @@ export class LockersService {
           body.customerId,
         ]);
         if (customer.rows[0]?.role !== 'customer') throw new BadRequestException('Pelanggan tidak ditemukan');
-        const locker = await client.query<{ active: boolean }>('SELECT active FROM lockers WHERE id=$1 FOR UPDATE', [
-          lockerId,
-        ]);
+        const locker = await client.query<{ active: boolean }>(
+          `SELECT active FROM lockers WHERE id=$1 AND ${notDeletedSql()} FOR UPDATE`,
+          [lockerId],
+        );
         if (!locker.rows[0]) throw new BadRequestException('Loker tidak ditemukan');
         if (!locker.rows[0].active) throw new ConflictException('Loker tidak aktif');
         const policy = await client.query<{ locker_enabled: boolean }>(

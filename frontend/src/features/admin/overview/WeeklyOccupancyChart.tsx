@@ -1,74 +1,65 @@
+import type { CSSProperties } from 'react'
 import { Activity } from 'lucide-react'
 import type { ExecutiveMetricsResponse } from '../../../shared/api'
 
 type Props = {
   weekly: ExecutiveMetricsResponse['weeklyOccupancy']
-  avgOccupancyPct: number
+  weeklyAvgOccupancyPct: number
 }
 
-export function WeeklyOccupancyChart({ weekly, avgOccupancyPct }: Props) {
+export function WeeklyOccupancyChart({ weekly, weeklyAvgOccupancyPct }: Props) {
+  const totalBooked = weekly.reduce((sum, item) => sum + item.booked, 0)
+  const totalCapacity = weekly.reduce((sum, item) => sum + item.capacity, 0)
+
   return (
-    <div className="card analytics-card">
+    <section className="card analytics-card" aria-label="Tren okupansi mingguan">
       <div className="card-head">
         <div>
-          <h3>Tren Okupansi Matras Mingguan</h3>
-          <p>Persentase keterisian kapasitas matras per hari operasional studio.</p>
+          <h3>Tren Okupansi Matras Minggu Ini</h3>
+          <p>
+            Keterisian kursi per hari operasional ({totalBooked} terisi dari {totalCapacity} kapasitas minggu berjalan).
+          </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span className="tag tag-green" style={{ fontSize: '11px', fontWeight: 700 }}>
-            Rata-rata: {avgOccupancyPct}%
-          </span>
-          <Activity size={18} className="muted-icon" />
+        <div className="weekly-occ-head-meta">
+          <span className="weekly-occ-badge">Rata-rata minggu ini: {weeklyAvgOccupancyPct}%</span>
+          <Activity size={18} className="muted-icon" aria-hidden="true" />
         </div>
       </div>
+
       <div className="chart-container">
         {weekly.length > 0 ? (
-          <svg viewBox="0 0 420 180" className="chart-svg" aria-label="Grafik okupansi mingguan">
-            <defs>
-              <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#1e40af" />
-                <stop offset="100%" stopColor="#1d4ed8" />
-              </linearGradient>
-            </defs>
-            <line x1="40" y1="30" x2="400" y2="30" stroke="#e2e8f0" strokeDasharray="3 3" />
-            <line x1="40" y1="80" x2="400" y2="80" stroke="#e2e8f0" strokeDasharray="3 3" />
-            <line x1="40" y1="130" x2="400" y2="130" stroke="#cbd5e1" />
-            <text x="15" y="34" fontSize="10" fill="#64748b">100%</text>
-            <text x="20" y="84" fontSize="10" fill="#64748b">50%</text>
-            <text x="25" y="134" fontSize="10" fill="#64748b">0%</text>
-            {weekly.map((item, idx) => {
-              const x = 65 + idx * 50
-              const barHeight = Math.min(100, Math.max(0, (item.pct / 100) * 100))
-              const y = 130 - barHeight
+          <div className="weekly-occ-grid" role="list" aria-label="Okupansi harian Senin hingga Minggu">
+            {weekly.map((item) => {
+              const clamped = Math.min(100, Math.max(0, item.pct))
+              const styleVars = { '--occ-pct': `${clamped}%` } as CSSProperties
               return (
-                <g key={item.date || item.label}>
-                  <rect x={x - 14} y={30} width="28" height={100} rx="0" fill="#f1f5f9" />
-                  {item.pct > 0 && (
-                    <rect x={x - 14} y={y} width="28" height={barHeight} rx="0" fill="url(#barGradient)" />
-                  )}
-                  <text
-                    x={x}
-                    y={item.pct > 0 ? Math.max(22, y - 6) : 124}
-                    fontSize={item.pct > 0 ? '10' : '9'}
-                    fill={item.pct > 0 ? '#1e40af' : '#94a3b8'}
-                    textAnchor="middle"
-                    fontWeight={item.pct > 0 ? '800' : '600'}
-                  >
+                <div
+                  key={item.date || item.label}
+                  className="weekly-occ-col"
+                  role="listitem"
+                  title={`${item.label} (${item.date}): ${item.booked}/${item.capacity} kursi (${item.pct}%)`}
+                >
+                  <span className={`weekly-occ-pct${clamped === 0 ? ' is-zero' : ''}`}>
                     {item.pct}%
-                  </text>
-                  <text x={x} y="152" fontSize="11" fill="#475569" textAnchor="middle" fontWeight="700">
-                    {item.label}
-                  </text>
-                </g>
+                  </span>
+                  <div className="weekly-occ-track" aria-hidden="true">
+                    <div
+                      className={`weekly-occ-fill${clamped >= 80 ? ' is-high' : ''}`}
+                      style={{ height: `${clamped}%`, ...styleVars }}
+                    />
+                  </div>
+                  <span className="weekly-occ-day">{item.label}</span>
+                  <span className="weekly-occ-ratio">
+                    {item.booked}/{item.capacity}
+                  </span>
+                </div>
               )
             })}
-          </svg>
+          </div>
         ) : (
-          <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '40px 0' }}>
-            Memuat data okupansi studio...
-          </p>
+          <p className="admin-finance-empty">Belum ada jadwal kelas pada minggu berjalan.</p>
         )}
       </div>
-    </div>
+    </section>
   )
 }

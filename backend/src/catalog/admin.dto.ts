@@ -65,6 +65,12 @@ export class SessionDto {
   @IsInt() @Min(0) @Max(MAX_PRICE_IDR) priceIdr!: number;
 }
 export class AdminSessionFilter { @ApiPropertyOptional({ format: 'date', example: '2026-09-25' }) @IsOptional() @IsDateString() date?: string; }
+export class ExecutiveMetricsQueryDto {
+  @ApiPropertyOptional({ enum: ['1', 'true', '0', 'false'], description: 'Lewati cache 30 detik jika bernilai 1 atau true' })
+  @IsOptional()
+  @IsIn(['1', 'true', '0', 'false'])
+  fresh?: string;
+}
 export class PackageDto {
   @ApiProperty({ example: 1 })
   @IsInt() @Min(1) @Max(36) durationMonths!: number;

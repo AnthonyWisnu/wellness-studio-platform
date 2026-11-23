@@ -2,10 +2,15 @@ import type {
   AdminBookingRecord,
   AdminPaymentRecord,
   AdminWalletRecord,
+  BookingListingSummary,
   PageResult,
+  PaymentListingSummary,
+  WalletListingSummary,
 } from '../../shared/api'
 
 export type Tab = 'bookings' | 'payments' | 'wallets' | 'withdrawals'
+export type ExportDataset = 'payments' | 'bookings' | 'wallets' | 'withdrawals' | 'workbook'
+export type ExportFormat = 'xlsx' | 'csv'
 
 export type WalletWithdrawal = {
   id: string
@@ -27,6 +32,6 @@ export type WalletWithdrawal = {
 }
 
 export type Listing =
-  | PageResult<AdminBookingRecord>
-  | PageResult<AdminPaymentRecord>
-  | PageResult<AdminWalletRecord>
+  | PageResult<AdminBookingRecord, BookingListingSummary>
+  | PageResult<AdminPaymentRecord, PaymentListingSummary>
+  | PageResult<AdminWalletRecord, WalletListingSummary>

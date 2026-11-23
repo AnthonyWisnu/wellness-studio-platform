@@ -7,6 +7,7 @@ import { useConfirm } from '../../shared/confirm-context'
 type AvatarUploadProps = {
   currentAvatarUrl?: string | null
   fullName: string
+  hint?: string
   onAvatarChanged: (url: string | null) => void
   show: (text: string) => void
 }
@@ -14,6 +15,7 @@ type AvatarUploadProps = {
 export function AvatarUpload({
   currentAvatarUrl,
   fullName,
+  hint = 'Format JPG, PNG, atau WebP, maks. 2 MB. Membantu pelatih mengenali Anda di atas matras kelas.',
   onAvatarChanged,
   show,
 }: AvatarUploadProps) {
@@ -97,9 +99,7 @@ export function AvatarUpload({
       </div>
       <div className="avatar-upload-info">
         <span className="eyebrow">FOTO PROFIL</span>
-        <p className="avatar-upload-hint">
-          Format JPG, PNG, atau WebP, maks. 2 MB. Membantu pelatih mengenali Anda di atas matras kelas.
-        </p>
+        <p className="avatar-upload-hint">{hint}</p>
         <div className="avatar-actions">
           <input
             ref={fileInputRef}

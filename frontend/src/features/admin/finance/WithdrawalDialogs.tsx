@@ -63,7 +63,7 @@ export function WithdrawalDialogs({
               disabled={busy}
             />
 
-            <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+            <div className="finance-dialog-actions">
               <button
                 type="button"
                 className="button button-outline"
@@ -78,11 +78,11 @@ export function WithdrawalDialogs({
                 onClick={onComplete}
                 disabled={busy || !canComplete}
               >
-                <CheckCircle2 size={15} /> Konfirmasi Transfer Selesai
+                <CheckCircle2 size={15} aria-hidden="true" /> Konfirmasi Transfer Selesai
               </button>
             </div>
             {!canComplete && (
-              <small style={{ color: '#475569', fontSize: '12px', marginTop: '6px', display: 'block' }}>
+              <small className="finance-dialog-hint">
                 Wajib menyertakan minimal salah satu: nomor referensi transfer atau berkas bukti transfer.
               </small>
             )}
@@ -109,7 +109,7 @@ export function WithdrawalDialogs({
                 disabled={busy}
               />
             </label>
-            <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+            <div className="finance-dialog-actions">
               <button
                 type="button"
                 className="button button-outline"
@@ -120,11 +120,11 @@ export function WithdrawalDialogs({
               </button>
               <button
                 type="button"
-                className="button button-text live-danger"
+                className="button button-danger"
                 onClick={onReject}
                 disabled={busy || !rejectReason.trim()}
               >
-                <XCircle size={15} /> Tolak & Kembalikan Saldo
+                <XCircle size={15} aria-hidden="true" /> Tolak & Kembalikan Saldo
               </button>
             </div>
           </div>

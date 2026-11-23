@@ -7,6 +7,7 @@ import { PostmarkEmailAdapter } from './adapters/postmark.adapter';
 import { SmtpEmailAdapter } from './adapters/smtp.adapter';
 import {
   buildBookingConfirmationEmail,
+  buildPasswordChangedEmail,
   buildPasswordResetEmail,
   buildSessionCancelledEmail,
 } from './mail.templates';
@@ -110,6 +111,24 @@ export class MailService {
       text: built.text,
       html: built.html,
       tag: 'password_reset',
+    });
+  }
+
+  async sendPasswordChanged(input: {
+    to: string;
+    fullName: string;
+    studioName: string;
+    changedAt: Date | string;
+    timezone: string;
+  }): Promise<EmailSendResult> {
+    const forgotPasswordUrl = `${resolvePublicAppUrl()}/lupa-sandi`;
+    const built = buildPasswordChangedEmail({ ...input, forgotPasswordUrl });
+    return this.sendSafe({
+      to: input.to,
+      subject: built.subject,
+      text: built.text,
+      html: built.html,
+      tag: 'password_changed',
     });
   }
 

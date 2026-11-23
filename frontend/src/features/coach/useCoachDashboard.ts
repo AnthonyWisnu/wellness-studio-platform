@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type CoachParticipants, type CoachSession } from '../../shared/api'
+import { useConfirm } from '../../shared/confirm-context'
 import { errorMessage } from '../../shared/errors'
+import { isSessionHistory, splitCoachSchedule } from './coach-schedule.utils'
 import type { CoachCommunityEvent, CoachFilterTab, CoachSummary } from './types'
 
 export function useCoachDashboard(
@@ -8,14 +10,20 @@ export function useCoachDashboard(
   timezone: string,
   show: (text: string) => void,
 ) {
+  const confirm = useConfirm()
+  const detailReqRef = useRef(0)
   const [date, setDate] = useState('')
   const [sessions, setSessions] = useState<CoachSession[]>([])
   const [summary, setSummary] = useState<CoachSummary | null>(null)
   const [coachEvents, setCoachEvents] = useState<CoachCommunityEvent[]>([])
   const [selected, setSelected] = useState<CoachSession | null>(null)
   const [details, setDetails] = useState<CoachParticipants | null>(null)
+  const [loadingSessions, setLoadingSessions] = useState(false)
+  const [loadingSummary, setLoadingSummary] = useState(false)
+  const [loadingEvents, setLoadingEvents] = useState(false)
+  const [loadingDetails, setLoadingDetails] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [filterTab, setFilterTab] = useState<CoachFilterTab>('all')
+  const [filterTab, setFilterTab] = useState<CoachFilterTab>('upcoming')
   const [searchQuery, setSearchQuery] = useState('')
 
   const todayStr = useMemo(() => {
@@ -27,11 +35,16 @@ export function useCoachDashboard(
   }, [timezone])
 
   const loadSessions = useCallback(async () => {
-    const rows = await api<CoachSession[]>(
-      `/coach/sessions${date ? `?date=${encodeURIComponent(date)}` : ''}`,
-    )
-    setSessions(rows)
-    setSelected((prev) => (prev ? (rows.find((s) => s.id === prev.id) ?? null) : null))
+    setLoadingSessions(true)
+    try {
+      const rows = await api<CoachSession[]>(
+        `/coach/sessions${date ? `?date=${encodeURIComponent(date)}` : ''}`,
+      )
+      setSessions(rows)
+      setSelected((prev) => (prev ? (rows.find((s) => s.id === prev.id) ?? prev) : null))
+    } finally {
+      setLoadingSessions(false)
+    }
   }, [date])
 
   useEffect(() => {
@@ -39,33 +52,65 @@ export function useCoachDashboard(
   }, [section, loadSessions, show])
 
   useEffect(() => {
+    let active = true
     if (section === 'overview' || section === 'events') {
+      setLoadingEvents(true)
       void api<CoachCommunityEvent[]>('/coach/events')
-        .then(setCoachEvents)
-        .catch(() => setCoachEvents([]))
+        .then((rows) => {
+          if (active) setCoachEvents(rows)
+        })
+        .catch(() => {
+          if (active) setCoachEvents([])
+        })
+        .finally(() => {
+          if (active) setLoadingEvents(false)
+        })
     }
     if (section === 'overview') {
+      setLoadingSummary(true)
       void api<CoachSummary>('/coach/sessions/summary')
-        .then(setSummary)
-        .catch((error) => show(errorMessage(error)))
+        .then((row) => {
+          if (active) setSummary(row)
+        })
+        .catch((error) => {
+          if (active) show(errorMessage(error))
+        })
+        .finally(() => {
+          if (active) setLoadingSummary(false)
+        })
+    }
+    return () => {
+      active = false
     }
   }, [section, show])
 
-  async function openSession(session: CoachSession) {
-    setSelected(session)
-    setDetails(null)
-    try {
-      setDetails(await api<CoachParticipants>(`/coach/sessions/${session.id}/participants`))
-    } catch (error) {
-      setSelected(null)
-      show(errorMessage(error))
-    }
-  }
+  const openSession = useCallback(
+    async (session: CoachSession) => {
+      const reqId = ++detailReqRef.current
+      setSelected(session)
+      setDetails(null)
+      setLoadingDetails(true)
+      try {
+        const res = await api<CoachParticipants>(`/coach/sessions/${session.id}/participants`)
+        if (detailReqRef.current === reqId) setDetails(res)
+      } catch (error) {
+        if (detailReqRef.current === reqId) {
+          setSelected(null)
+          show(errorMessage(error))
+        }
+      } finally {
+        if (detailReqRef.current === reqId) setLoadingDetails(false)
+      }
+    },
+    [show],
+  )
 
   function closeDetail() {
+    detailReqRef.current++
     setSelected(null)
     setDetails(null)
-    void loadSessions()
+    setLoadingDetails(false)
+    void loadSessions().catch(() => undefined)
   }
 
   function changeDate(nextDate: string) {
@@ -88,8 +133,8 @@ export function useCoachDashboard(
         body: { present },
       })
       setDetails(await api<CoachParticipants>(`/coach/sessions/${selected.id}/participants`))
-      show('Absensi tersimpan.')
-      void loadSessions()
+      show(present ? 'Peserta ditandai hadir.' : 'Peserta ditandai tidak hadir.')
+      void loadSessions().catch(() => undefined)
     } catch (error) {
       show(errorMessage(error))
     } finally {
@@ -99,22 +144,30 @@ export function useCoachDashboard(
 
   async function markAllPresent() {
     if (!selected || !details?.participants.length) return
-    const pending = details.participants.filter((p) => p.present !== true)
-    if (!pending.length) {
-      show('Semua peserta sudah berstatus hadir.')
+    const unrecorded = details.participants.filter((p) => p.present === null)
+    if (!unrecorded.length) {
+      show('Seluruh peserta sudah memiliki catatan presensi.')
       return
     }
+    const ok = await confirm({
+      title: `Tandai ${unrecorded.length} peserta hadir?`,
+      description:
+        'Hanya peserta yang statusnya masih "Belum dicatat" yang akan ditandai Hadir. Peserta yang sudah ditandai Tidak hadir tidak akan diubah.',
+      confirmLabel: 'Tandai hadir',
+    })
+    if (!ok) return
+
     setBusy(true)
     try {
-      for (const participant of pending) {
+      for (const participant of unrecorded) {
         await api(`/coach/sessions/${selected.id}/attendance/${participant.customerId}`, {
           method: 'PUT',
           body: { present: true },
         })
       }
       setDetails(await api<CoachParticipants>(`/coach/sessions/${selected.id}/participants`))
-      show(`Berhasil mencatat ${pending.length} peserta hadir.`)
-      void loadSessions()
+      show(`Berhasil mencatat ${unrecorded.length} peserta hadir.`)
+      void loadSessions().catch(() => undefined)
     } catch (error) {
       show(errorMessage(error))
     } finally {
@@ -122,44 +175,45 @@ export function useCoachDashboard(
     }
   }
 
-  const todayCount = useMemo(
-    () => sessions.filter((s) => s.localDate === todayStr).length,
-    [sessions, todayStr],
-  )
-  const upcomingCount = useMemo(
-    () => sessions.filter((s) => new Date(s.endsAt).getTime() >= Date.now() && s.status !== 'cancelled').length,
-    [sessions],
-  )
-  const completedCount = useMemo(
-    () => sessions.filter((s) => new Date(s.endsAt).getTime() < Date.now() || s.status === 'cancelled').length,
-    [sessions],
+  const searchedSessions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return sessions.filter((session) => {
+      if (date && session.localDate !== date) return false
+      if (!q) return true
+      return (
+        session.title.toLowerCase().includes(q) ||
+        (session.category || '').toLowerCase().includes(q)
+      )
+    })
+  }, [sessions, searchQuery, date])
+
+  const grouped = useMemo(
+    () => splitCoachSchedule(searchedSessions, todayStr),
+    [searchedSessions, todayStr],
   )
 
+  const counts = useMemo(() => {
+    const base = splitCoachSchedule(sessions, todayStr)
+    return {
+      today: base.todaySessions.length,
+      upcoming: base.todaySessions.length + base.nextSessions.length,
+      completed: base.historySessions.length,
+    }
+  }, [sessions, todayStr])
+
   const filteredSessions = useMemo(() => {
-    return sessions.filter((session) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase()
-        const matchTitle = session.title.toLowerCase().includes(q)
-        const matchCat = (session.category || '').toLowerCase().includes(q)
-        if (!matchTitle && !matchCat) return false
-      }
-      if (date) return session.localDate === date
-      if (filterTab === 'today') return session.localDate === todayStr
-      if (filterTab === 'upcoming') {
-        return new Date(session.endsAt).getTime() >= Date.now() && session.status !== 'cancelled'
-      }
-      if (filterTab === 'completed') {
-        return new Date(session.endsAt).getTime() < Date.now() || session.status === 'cancelled'
-      }
-      return true
-    })
-  }, [sessions, searchQuery, date, filterTab, todayStr])
+    if (date) return searchedSessions
+    if (filterTab === 'today') return grouped.todaySessions
+    if (filterTab === 'upcoming') return [...grouped.todaySessions, ...grouped.nextSessions]
+    if (filterTab === 'completed') return grouped.historySessions
+    return [...grouped.todaySessions, ...grouped.nextSessions, ...grouped.historySessions]
+  }, [date, filterTab, grouped, searchedSessions])
 
   const canMark = Boolean(
     selected &&
       selected.status !== 'cancelled' &&
-      Date.now() >= new Date(selected.startsAt).getTime() &&
-      Date.now() <= new Date(selected.endsAt).getTime() + 24 * 60 * 60 * 1000,
+      !isSessionHistory({ ...selected, endsAt: new Date(new Date(selected.endsAt).getTime() + 24 * 60 * 60 * 1000).toISOString() }) &&
+      Date.now() >= new Date(selected.startsAt).getTime(),
   )
 
   return {
@@ -167,19 +221,24 @@ export function useCoachDashboard(
     changeDate,
     sessions,
     filteredSessions,
+    grouped,
     summary,
     coachEvents,
     selected,
     details,
+    loadingSessions,
+    loadingSummary,
+    loadingEvents,
+    loadingDetails,
     busy,
     filterTab,
     selectTab,
     searchQuery,
     setSearchQuery,
     todayStr,
-    todayCount,
-    upcomingCount,
-    completedCount,
+    todayCount: counts.today,
+    upcomingCount: counts.upcoming,
+    completedCount: counts.completed,
     canMark,
     openSession,
     closeDetail,

@@ -102,11 +102,11 @@
   text-transform: uppercase;
 }
 .dashboard-nav-link {
-  min-height: 40px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: 0;
   border-left: 3px solid transparent;
   color: #cbd5e1;
@@ -140,8 +140,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 38px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 10px;
   color: #cbd5e1;
   font-size: 12px;
   font-weight: 600;
@@ -193,8 +193,10 @@
 .dashboard-account button {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
   border: 1px solid #334155;
   border-radius: 0;
   background: #1e293b;
@@ -406,21 +408,27 @@
     margin-left: auto;
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
     border: 0;
     color: white;
     background: transparent;
+    cursor: pointer;
   }
   .dashboard-menu-button {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--color-border);
     border-radius: 0;
     color: var(--color-ink);
     background: #ffffff;
+    cursor: pointer;
   }
   .dashboard-topbar {
     justify-content: flex-start;

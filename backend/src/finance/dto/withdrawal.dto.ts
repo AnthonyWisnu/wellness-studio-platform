@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { TrimString } from '../../shared/validators/input-helpers';
 
 export class WithdrawalFilterDto {
@@ -7,6 +7,24 @@ export class WithdrawalFilterDto {
   @IsOptional()
   @IsIn(['pending', 'completed', 'rejected'])
   status?: 'pending' | 'completed' | 'rejected';
+
+  @ApiPropertyOptional({ example: 'ayu' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  @ApiPropertyOptional({ format: 'date', example: '2026-09-01' })
+  @IsOptional()
+  @IsDateString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from?: string;
+
+  @ApiPropertyOptional({ format: 'date', example: '2026-09-30' })
+  @IsOptional()
+  @IsDateString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to?: string;
 }
 
 export class CreateWithdrawalDto {

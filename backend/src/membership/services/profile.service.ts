@@ -53,11 +53,15 @@ export class ProfileService {
     let oldStoragePath: string | null = null;
     try {
       oldStoragePath = await this.db.transaction(async (client) => {
+        const currentUser = await client.query<{ avatar_media_id: string | null }>(
+          'SELECT avatar_media_id FROM app_users WHERE id=$1 FOR UPDATE',
+          [actor.id],
+        );
+        const oldAvatarId = currentUser.rows[0]?.avatar_media_id ?? null;
         await client.query(
           "INSERT INTO media_assets (id, filename, mime_type, byte_size, storage_path, uploaded_by, purpose) VALUES ($1,$2,$3,$4,$5,$6,'avatar')",
           [id, originalName, detected.mime, file.size, storagePath, actor.id],
         );
-        const oldAvatarId = actor.avatar_media_id;
         await client.query('UPDATE app_users SET avatar_media_id=$1, updated_at=now() WHERE id=$2', [id, actor.id]);
         if (oldAvatarId) {
           const oldMedia = await client.query<{ storage_path: string }>(
@@ -79,8 +83,12 @@ export class ProfileService {
   }
 
   async deleteAvatar(actor: Actor) {
-    const oldAvatarId = actor.avatar_media_id;
     const oldStoragePath = await this.db.transaction(async (client) => {
+      const currentUser = await client.query<{ avatar_media_id: string | null }>(
+        'SELECT avatar_media_id FROM app_users WHERE id=$1 FOR UPDATE',
+        [actor.id],
+      );
+      const oldAvatarId = currentUser.rows[0]?.avatar_media_id ?? null;
       await client.query('UPDATE app_users SET avatar_media_id=NULL, updated_at=now() WHERE id=$1', [actor.id]);
       if (oldAvatarId) {
         const oldMedia = await client.query<{ storage_path: string }>(

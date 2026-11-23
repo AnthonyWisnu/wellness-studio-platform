@@ -5,6 +5,7 @@ import { errorMessage } from '../../shared/errors'
 import { AvatarUpload } from './AvatarUpload'
 import { HealthCard } from './HealthCard'
 import { PrivacyDataCard } from './PrivacyDataCard'
+import { ChangePasswordForm } from '../../shared/components/ChangePasswordForm'
 import '../dashboard/Panels.css'
 
 export function CustomerProfilePanel({
@@ -100,6 +101,9 @@ export function CustomerProfilePanel({
           timezone={timezone}
           show={show}
         />
+      </div>
+      <div className="panel" style={{ padding: '20px' }}>
+        <ChangePasswordForm mode="self-service" show={show} />
       </div>
       <PrivacyDataCard show={show} onAccountDeleted={onAccountDeleted} />
     </section>

@@ -191,6 +191,10 @@ export type {
 } from './types/site'
 export type {
   PageResult,
+  PaymentListingSummary,
+  BookingListingSummary,
+  WalletListingSummary,
+  WithdrawalSummary,
   AdminBookingRecord,
   AdminPaymentRecord,
   AdminPaymentSyncResult,

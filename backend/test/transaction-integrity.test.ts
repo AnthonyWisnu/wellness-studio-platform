@@ -132,7 +132,7 @@ test('AdminLockersController.createBatch memakai ON CONFLICT DO NOTHING untuk me
   const existing = new Set(['A-02']);
   const fakeClient = {
     query: async (sql: string, params?: unknown[]) => {
-      assert.equal(sql.includes('ON CONFLICT (code) DO NOTHING'), true);
+      assert.equal(sql.includes('ON CONFLICT (upper(code)) WHERE deleted_at IS NULL DO NOTHING'), true);
       const code = String(params?.[0] ?? '');
       if (existing.has(code)) return { rows: [], rowCount: 0 };
       existing.add(code);

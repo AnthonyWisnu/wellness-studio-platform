@@ -114,10 +114,17 @@
     padding-left: 58px;
   }
   .filter-list {
-    gap: 5px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 4px;
   }
   .filter-list button {
-    padding: 8px 12px;
-    font-size: 9px;
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 }

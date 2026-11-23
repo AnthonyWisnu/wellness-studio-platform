@@ -5,6 +5,7 @@ import type { Response } from 'express';
 import { Db } from '../../shared/db';
 import { csrf } from '../../shared/csrf';
 import { AuditService } from '../../shared/audit.service';
+import { MailService } from '../../mail/mail.service';
 import { AuthRequest, SessionGuard, validateSessionActor } from '../../shared/security';
 import { ChangePasswordDto, CompletePasswordResetDto, ForgotPasswordDto, LoginDto, RegisterDto } from '../dto/auth.dto';
 import { AuthService } from '../services/auth.service';
@@ -21,9 +22,10 @@ export class AuthController {
     @Optional() audit?: AuditService,
     @Optional() authService?: AuthService,
     @Optional() passwordResetService?: PasswordResetService,
+    @Optional() mail?: MailService,
   ) {
-    this.service = authService ?? new AuthService(db, audit);
-    this.passwordReset = passwordResetService ?? new PasswordResetService(db, audit);
+    this.service = authService ?? new AuthService(db, audit, mail);
+    this.passwordReset = passwordResetService ?? new PasswordResetService(db, audit, mail);
   }
 
   @Get('session')

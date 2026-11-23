@@ -1,4 +1,5 @@
 import '../dashboard/Panels.css'
+import './CoachPanel.css'
 import { CoachEventsSection } from './CoachEventsSection'
 import { CoachOverview } from './CoachOverview'
 import { CoachSessionDetail } from './CoachSessionDetail'
@@ -19,21 +20,28 @@ export function CoachDashboard({
   const state = useCoachDashboard(section, timezone, show)
 
   return (
-    <section className="live-coach">
+    <section className="coach-shell">
       {section === 'overview' ? (
         <CoachOverview
           summary={state.summary}
           coachEvents={state.coachEvents}
+          loadingSummary={state.loadingSummary}
+          loadingEvents={state.loadingEvents}
+          todayStr={state.todayStr}
           timezone={timezone}
           go={go}
           onOpenSession={(session) => void state.openSession(session)}
         />
       ) : section === 'events' ? (
-        <CoachEventsSection events={state.coachEvents} timezone={timezone} />
+        <CoachEventsSection events={state.coachEvents} loading={state.loadingEvents} timezone={timezone} />
       ) : !state.selected ? (
         <CoachSessionsList
           sessions={state.sessions}
           filteredSessions={state.filteredSessions}
+          todaySessions={state.grouped.todaySessions}
+          nextSessions={state.grouped.nextSessions}
+          historySessions={state.grouped.historySessions}
+          loading={state.loadingSessions}
           filterTab={state.filterTab}
           date={state.date}
           searchQuery={state.searchQuery}
@@ -51,6 +59,7 @@ export function CoachDashboard({
         <CoachSessionDetail
           session={state.selected}
           details={state.details}
+          loading={state.loadingDetails}
           timezone={timezone}
           canMark={state.canMark}
           busy={state.busy}

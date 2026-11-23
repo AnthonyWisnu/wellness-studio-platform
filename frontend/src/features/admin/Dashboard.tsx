@@ -90,6 +90,7 @@ export function AdminDashboard({
   const [busy, setBusy] = useState(false)
   const [policy, setPolicy] = useState<Policy | null>(null)
   const [summary, setSummary] = useState<AdminDashboardSummary | null>(null)
+  const [policyLoading, setPolicyLoading] = useState(false)
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null)
   const [gatewayForm, setGatewayForm] = useState({
     merchantId: '',
@@ -97,35 +98,45 @@ export function AdminDashboard({
     serverKey: '',
     signatureKey: '',
   })
-  const loadAdmin = useCallback(async () => {
-    try {
-      const canPolicy =
-        actor?.role === 'superadmin' || actor?.permissions?.includes('studio_policy')
-      const canSummary =
-        actor?.role === 'superadmin' ||
-        ['classes_schedule', 'front_desk', 'lockers'].some((perm) =>
-          actor?.permissions?.includes(perm),
-        )
-      const [nextPolicy, nextSummary] = await Promise.all([
-        canPolicy ? api<Policy>('/admin/policies').catch(() => null) : Promise.resolve(null),
-        canSummary
-          ? api<AdminDashboardSummary>('/admin/dashboard-summary').catch(() => null)
-          : Promise.resolve(null),
-      ])
-      if (nextPolicy) setPolicy(nextPolicy)
-      if (nextSummary) setSummary(nextSummary)
 
-      if (actor?.role === 'superadmin') {
-        const nextSettings = await api<PaymentSettings>('/admin/payment-settings').catch(() => null)
-        if (nextSettings) setPaymentSettings(nextSettings)
-      }
+  const canPolicy =
+    actor?.role === 'superadmin' || Boolean(actor?.permissions?.includes('studio_policy'))
+  const canSummary =
+    actor?.role !== 'superadmin' &&
+    ['classes_schedule', 'front_desk', 'lockers'].some((perm) =>
+      actor?.permissions?.includes(perm),
+    )
+
+  const loadSummary = useCallback(async () => {
+    if (!canSummary) return
+    const nextSummary = await api<AdminDashboardSummary>('/admin/dashboard-summary').catch(() => null)
+    if (nextSummary) setSummary(nextSummary)
+  }, [canSummary])
+
+  const loadPolicy = useCallback(async () => {
+    if (!canPolicy) return
+    setPolicyLoading(true)
+    try {
+      const nextPolicy = await api<Policy>('/admin/policies')
+      setPolicy(nextPolicy)
     } catch {
-      // Abaikan error latar belakang agar tidak memunculkan toast akses ditolak
+      // Ditangani state kosong pada panel kebijakan
+    } finally {
+      setPolicyLoading(false)
     }
-  }, [actor?.role, actor?.permissions])
+  }, [canPolicy])
+
+  const loadPaymentSettings = useCallback(async () => {
+    if (actor?.role !== 'superadmin') return
+    const nextSettings = await api<PaymentSettings>('/admin/payment-settings').catch(() => null)
+    if (nextSettings) setPaymentSettings(nextSettings)
+  }, [actor?.role])
+
   useEffect(() => {
-    void loadAdmin()
-  }, [loadAdmin])
+    if (adminTab === 'sessions') void loadSummary()
+    if (adminTab === 'policy' && !policy) void loadPolicy()
+    if (adminTab === 'payment' && !paymentSettings) void loadPaymentSettings()
+  }, [adminTab, policy, paymentSettings, loadSummary, loadPolicy, loadPaymentSettings])
 
   async function cancelStudioSession(id: string) {
     if (
@@ -141,7 +152,7 @@ export function AdminDashboard({
     setBusy(true)
     try {
       await api(`/admin/sessions/${id}/cancel`, { method: 'POST' })
-      await Promise.all([loadAdmin(), loadSessions()])
+      await Promise.all([loadSummary(), loadSessions()])
       show('Sesi dibatalkan dan hak peserta diproses.')
     } catch (error) {
       show(errorMessage(error))
@@ -191,7 +202,7 @@ export function AdminDashboard({
   return (
     <>
       {adminTab === 'sessions' && actor?.role === 'superadmin' ? (
-        <SuperadminOverview go={go} />
+        <SuperadminOverview timezone={timezone} go={go} />
       ) : (
         <AdminSummary
           actor={actor}
@@ -206,6 +217,8 @@ export function AdminDashboard({
       <AdminPolicy
         adminTab={adminTab}
         policy={policy}
+        loading={policyLoading}
+        onRetry={() => void loadPolicy()}
         setPolicy={setPolicy}
         busy={busy}
         savePolicy={savePolicy}
@@ -227,7 +240,7 @@ export function AdminDashboard({
             timezone={timezone}
             show={show}
             onChanged={() => {
-              void loadAdmin()
+              void loadSummary()
               void loadSessions()
             }}
           />
@@ -242,6 +255,7 @@ export function AdminDashboard({
         )}
         {adminTab === 'packages' && (
           <AdminPackagesPanel
+            actor={actor}
             show={show}
             onChanged={() => {
               void Promise.all([api<Packages>('/public/packages'), api<SiteDocument>('/public/site')])
@@ -258,7 +272,7 @@ export function AdminDashboard({
             timezone={timezone}
             show={show}
             onChanged={() => {
-              void loadAdmin()
+              void loadSummary()
               void loadSessions()
             }}
           />

@@ -33,6 +33,7 @@ export type AdminClassType = {
   default_capacity: number
   default_price_idr: number
   active: boolean
+  deleted_at?: string | null
 }
 
 export type AdminPackageOption = {
@@ -40,6 +41,7 @@ export type AdminPackageOption = {
   duration_months: number
   price_idr: number
   active: boolean
+  deleted_at?: string | null
 }
 
 export type AdminScheduleRule = {
@@ -57,15 +59,30 @@ export type AdminScheduleRule = {
   active?: boolean
 }
 
+export type AttentionSessionAlert = {
+  id: string
+  title: string
+  localDate: string
+  startsAt: string
+  capacity: number
+  booked: number
+  occupancyPct: number
+  kind: 'empty' | 'almost_full'
+}
+
 export type ExecutiveMetricsResponse = {
+  generatedAt?: string
   totalRevenueIdr: number
   monthlyRevenueIdr: number
   cleanRevenueIdr?: number
+  monthlyCleanRevenueIdr?: number
   monthlyTransactionsCount: number
+  monthlyCleanTransactionsCount?: number
   totalTransactionsCount: number
   disputedTransactionsCount?: number
   disputedAmountIdr?: number
   avgOccupancyPct: number
+  weeklyAvgOccupancyPct?: number
   weeklyOccupancy: Array<{
     date: string
     label: string
@@ -82,10 +99,17 @@ export type ExecutiveMetricsResponse = {
   completedPayoutAmountIdr?: number
   monthlyCompletedPayoutAmountIdr?: number
   totalWalletLiabilityIdr: number
+  categoryBasis?: 'bookings' | 'sessions'
   categories: Array<{
     name: string
     sessionCount: number
+    bookingCount?: number
     pct: number
     color: string
   }>
+  actionAlerts?: {
+    attentionSessions: AttentionSessionAlert[]
+    hasUnpublishedCmsDraft: boolean
+    midtransConfigured: boolean
+  }
 }

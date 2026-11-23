@@ -1,20 +1,49 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
-import { Check, LockKeyhole } from 'lucide-react'
+import { Check, LockKeyhole, RefreshCw } from 'lucide-react'
 import type { Policy } from '../../shared/api'
+import { AdminStateBox } from '../../shared/components/AdminStateBox'
 import type { AdminTab } from './admin-types'
 
 type PolicyProps = {
   adminTab: AdminTab
   policy: Policy | null
+  loading?: boolean
+  onRetry?: () => void
   setPolicy: Dispatch<SetStateAction<Policy | null>>
   busy: boolean
   savePolicy: (event: FormEvent<HTMLFormElement>) => void
 }
 
-const hintStyle = { color: '#64748b', fontSize: '11px', marginTop: '2px', display: 'block' } as const
+const hintStyle = { color: '#475569', fontSize: '12px', marginTop: '2px', display: 'block' } as const
 
-export function AdminPolicy({ adminTab, policy, setPolicy, busy, savePolicy }: PolicyProps) {
-  if (adminTab !== 'policy' || !policy) return null
+export function AdminPolicy({
+  adminTab,
+  policy,
+  loading = false,
+  onRetry,
+  setPolicy,
+  busy,
+  savePolicy,
+}: PolicyProps) {
+  if (adminTab !== 'policy') return null
+  if (loading && !policy) {
+    return <AdminStateBox variant="loading" message="Memuat aturan studio..." />
+  }
+  if (!policy) {
+    return (
+      <AdminStateBox
+        variant="error"
+        message="Data aturan studio belum dapat dimuat."
+        action={
+          onRetry ? (
+            <button type="button" className="button button-outline" onClick={onRetry}>
+              <RefreshCw size={15} aria-hidden="true" /> Muat ulang
+            </button>
+          ) : undefined
+        }
+      />
+    )
+  }
 
   return (
     <form className="panel live-form live-admin-form" onSubmit={(event) => void savePolicy(event)}>
@@ -58,19 +87,21 @@ export function AdminPolicy({ adminTab, policy, setPolicy, busy, savePolicy }: P
           <small style={hintStyle}>Waktu pemesanan ditutup sebelum sesi kelas dimulai (misal: 30 menit).</small>
         </label>
         <label>
-          Batas pembatalan (jam)
+          Batas pembatalan (menit)
           <input
             type="number"
             min={0}
-            max={168}
-            step={1}
-            value={policy.cancellationCutoffMinutes !== undefined ? policy.cancellationCutoffMinutes / 60 : ''}
+            max={10080}
+            step={5}
+            value={policy.cancellationCutoffMinutes ?? 60}
             onChange={(event) => {
               const val = event.target.value === '' ? 0 : Number(event.target.value)
-              setPolicy({ ...policy, cancellationCutoffMinutes: Math.max(0, Math.round(val * 60)) })
+              setPolicy({ ...policy, cancellationCutoffMinutes: Math.max(0, Math.round(val)) })
             }}
           />
-          <small style={hintStyle}>Batas pembatalan tepat waktu untuk pengembalian hak/saldo (misal: 1 jam).</small>
+          <small style={hintStyle}>
+            Batas pembatalan tepat waktu sebelum sesi dimulai (misal: 60 menit = 1 jam, 1440 menit = 24 jam).
+          </small>
         </label>
         <label>
           Jatah kelas per bulan

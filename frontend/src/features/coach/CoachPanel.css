@@ -1,0 +1,790 @@
+.coach-shell {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.coach-overview-stack,
+.coach-list-stack,
+.coach-detail-stack,
+.coach-group-stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.coach-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.coach-section-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--ink);
+}
+
+.coach-section-head p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.coach-head-action,
+.coach-back-btn {
+  min-height: 44px;
+}
+
+.coach-next-hero,
+.coach-event-highlight,
+.coach-detail-hero,
+.coach-roster-panel {
+  padding: 18px;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.coach-spotlight-card {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--accent, #1e40af);
+}
+
+.coach-spotlight-info {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.coach-spotlight-info h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+
+.coach-spotlight-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.coach-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.coach-pill.is-live {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.coach-pill.is-primary {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.coach-pill.is-neutral {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.coach-spotlight-cta {
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+}
+
+.coach-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 0.88rem;
+  color: #475569;
+}
+
+.coach-meta-line span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coach-upcoming-strip {
+  display: grid;
+  gap: 8px;
+}
+
+.coach-mini-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid var(--line, #e2e8f0);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.coach-mini-session:hover {
+  border-color: var(--accent, #1e40af);
+  background: #f8fafc;
+}
+
+.coach-mini-session > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.coach-mini-date {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent, #1e40af);
+  text-transform: uppercase;
+}
+
+.coach-mini-session small {
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.coach-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.coach-kpi-card {
+  padding: 16px;
+  display: grid;
+  gap: 4px;
+}
+
+.coach-kpi-card.is-accent {
+  border-left: 4px solid var(--accent, #1e40af);
+}
+
+.coach-kpi-card strong {
+  font-size: 1.6rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.coach-kpi-card small {
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.coach-toolbar {
+  display: grid;
+  gap: 12px;
+}
+
+.coach-tab-strip,
+.coach-chip-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.coach-tab-btn,
+.coach-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.coach-tab-btn.is-active,
+.coach-chip.is-active {
+  background: var(--ink, #0f172a);
+  border-color: var(--ink, #0f172a);
+  color: #ffffff;
+}
+
+.coach-chip--alert {
+  border-color: #fca5a5;
+  color: #991b1b;
+  background: #fef2f2;
+}
+
+.coach-chip--alert.is-active {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.coach-filter-inputs,
+.coach-roster-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.coach-search-field,
+.coach-date-field {
+  display: flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  min-height: 44px;
+  min-width: 0;
+}
+
+.coach-search-icon {
+  margin-left: 12px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.coach-search-field input,
+.coach-date-field input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 10px 12px;
+  min-height: 42px;
+  font-size: 0.92rem;
+  background: transparent;
+  color: var(--ink);
+}
+
+.coach-icon-clear {
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+}
+
+.coach-group-block {
+  display: grid;
+  gap: 12px;
+}
+
+.coach-group-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.coach-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.coach-session-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.coach-session-card.is-featured {
+  border-left: 4px solid var(--accent, #1e40af);
+}
+
+.coach-session-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.coach-session-body h3 {
+  margin: 0 0 8px;
+  font-size: 1.08rem;
+  color: var(--ink);
+}
+
+.coach-session-meta {
+  display: grid;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: #475569;
+}
+
+.coach-session-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coach-session-cta {
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+}
+
+.coach-progress-wrap {
+  display: grid;
+  gap: 6px;
+}
+
+.coach-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.coach-progress-track {
+  height: 8px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.coach-progress-fill {
+  height: 100%;
+  background: var(--accent, #1e40af);
+  transition: width 160ms ease;
+}
+
+.coach-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.coach-stat-box {
+  padding: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  gap: 2px;
+}
+
+.coach-stat-box span {
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.coach-stat-box strong {
+  font-size: 1.3rem;
+  color: var(--ink);
+}
+
+.coach-stat-box.is-success strong {
+  color: #166534;
+}
+
+.coach-stat-box.is-warning strong {
+  color: #b45309;
+}
+
+.coach-health-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  text-align: left;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  cursor: pointer;
+}
+
+.coach-health-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.coach-health-banner p {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: #7f1d1d;
+}
+
+.coach-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.coach-bulk-btn {
+  min-height: 44px;
+  gap: 8px;
+}
+
+.coach-window-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.83rem;
+  color: #475569;
+  margin: 0;
+}
+
+.coach-roster-header h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--ink);
+}
+
+.coach-roster-list {
+  display: grid;
+  gap: 12px;
+}
+
+.coach-person-card {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #cbd5e1;
+}
+
+.coach-person-card.is-present {
+  border-left-color: #15803d;
+}
+
+.coach-person-card.is-absent {
+  border-left-color: #b91c1c;
+}
+
+.coach-person-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.coach-person-avatar {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  background: #e2e8f0;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  overflow: hidden;
+}
+
+.coach-person-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.coach-person-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.coach-person-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.coach-person-name {
+  font-size: 1rem;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.coach-status-pill {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 8px;
+}
+
+.coach-status-pill.is-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.coach-status-pill.is-present {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.coach-status-pill.is-absent {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.coach-person-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.coach-meta-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.coach-meta-badge.is-lobby {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.coach-meta-badge.is-neutral {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.coach-meta-badge.is-locker {
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.coach-health-disclosure {
+  display: grid;
+  gap: 0;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+}
+
+.coach-health-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: #991b1b;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.coach-health-trigger-label,
+.coach-health-trigger-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coach-health-detail {
+  padding: 0 12px 12px;
+  color: #7f1d1d;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  border-top: 1px solid #fecaca;
+}
+
+.coach-health-detail p {
+  margin: 10px 0 4px;
+}
+
+.coach-health-detail small {
+  font-size: 0.76rem;
+  color: #991b1b;
+}
+
+.coach-attendance-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.coach-mark-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.coach-mark-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.coach-mark-btn--present.is-selected {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.coach-mark-btn--absent.is-selected {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.coach-events-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.coach-event-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-left: 4px solid var(--accent, #1e40af);
+}
+
+.coach-event-info h3 {
+  margin: 4px 0;
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+
+.coach-event-sub {
+  margin: 4px 0;
+  font-weight: 700;
+  color: var(--accent, #1e40af);
+}
+
+.coach-event-meta {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: #475569;
+}
+
+.coach-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.coach-event-actions .button {
+  min-height: 44px;
+  gap: 6px;
+}
+
+.coach-empty-box {
+  padding: 28px 18px;
+  text-align: center;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+}
+
+.coach-empty-box p {
+  margin: 0;
+}
+
+.coach-skeleton-list {
+  display: grid;
+  gap: 12px;
+}
+
+.coach-skeleton-card {
+  height: 112px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: coach-shimmer 1.4s infinite linear;
+}
+
+@keyframes coach-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (min-width: 720px) {
+  .coach-next-hero,
+  .coach-event-highlight,
+  .coach-detail-hero,
+  .coach-roster-panel {
+    padding: 22px;
+  }
+
+  .coach-spotlight-card,
+  .coach-event-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .coach-spotlight-cta {
+    width: auto;
+    padding-inline: 20px;
+  }
+
+  .coach-kpi-strip,
+  .coach-stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .coach-filter-inputs {
+    grid-template-columns: minmax(0, 1fr) 220px;
+  }
+
+  .coach-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .coach-person-card {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    align-items: center;
+  }
+}
+
+@media (min-width: 1100px) {
+  .coach-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

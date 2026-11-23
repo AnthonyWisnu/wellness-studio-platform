@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Layers, Plus } from 'lucide-react'
+import { AdminTabBar, type AdminTabItem } from '../../../shared/components/AdminTabBar'
 import { AdminDialog } from '../AdminDialog'
+
+const CREATE_TABS: AdminTabItem<'single' | 'batch'>[] = [
+  { id: 'single', label: 'Tambah Tunggal', icon: <Plus size={14} aria-hidden="true" /> },
+  { id: 'batch', label: 'Tambah Banyak (Batch)', icon: <Layers size={14} aria-hidden="true" /> },
+]
 
 type Props = {
   open: boolean
@@ -43,21 +49,14 @@ export function LockerCreateDialog({
       title="Tambah nomor loker"
       onClose={onClose}
     >
-      <div className="admin-locker-dialog-tabs">
-        <button
-          type="button"
-          className={`admin-locker-dialog-tab ${tab === 'single' ? 'active' : ''}`}
-          onClick={() => setTab('single')}
-        >
-          <Plus size={14} /> Tambah Tunggal
-        </button>
-        <button
-          type="button"
-          className={`admin-locker-dialog-tab ${tab === 'batch' ? 'active' : ''}`}
-          onClick={() => setTab('batch')}
-        >
-          <Layers size={14} /> Tambah Banyak (Batch)
-        </button>
+      <div style={{ marginBottom: '14px' }}>
+        <AdminTabBar
+          items={CREATE_TABS}
+          activeId={tab}
+          ariaLabel="Mode penambahan loker"
+          compact
+          onChange={setTab}
+        />
       </div>
 
       {tab === 'single' ? (

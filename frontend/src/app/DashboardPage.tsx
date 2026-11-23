@@ -24,6 +24,9 @@ const AdminDashboard = lazy(() =>
 const CoachDashboard = lazy(() =>
   import('../features/coach/Dashboard').then((m) => ({ default: m.CoachDashboard })),
 )
+const StaffProfilePanel = lazy(() =>
+  import('../shared/components/StaffProfilePanel').then((m) => ({ default: m.StaffProfilePanel })),
+)
 
 type Props = {
   reloadCustomer: () => Promise<void>
@@ -123,21 +126,36 @@ export function DashboardPage(props: Props) {
               onAccountDeleted={props.onAccountDeleted}
             />
           )}
-          {(actor.role === 'admin' || actor.role === 'superadmin' || actor.role === 'finance') && (
-            <AdminDashboard
+          {actor.role !== 'customer' && section === 'profile' ? (
+            <StaffProfilePanel
               actor={actor}
-              adminTab={section as AdminTab}
-              timezone={props.timezone}
               show={props.show}
-              go={go}
-              loadSessions={props.loadSessions}
-              setPackages={props.setPackages}
-              setStudio={props.setStudio}
-              setSite={props.setSite}
+              onNameChanged={(fullName) =>
+                props.setActor((current) => (current ? { ...current, fullName } : current))
+              }
+              onAvatarChanged={(avatarUrl) =>
+                props.setActor((current) => (current ? { ...current, avatarUrl } : current))
+              }
             />
-          )}
-          {actor.role === 'coach' && (
-            <CoachDashboard section={section} timezone={props.timezone} show={props.show} go={go} />
+          ) : (
+            <>
+              {(actor.role === 'admin' || actor.role === 'superadmin' || actor.role === 'finance') && (
+                <AdminDashboard
+                  actor={actor}
+                  adminTab={section as AdminTab}
+                  timezone={props.timezone}
+                  show={props.show}
+                  go={go}
+                  loadSessions={props.loadSessions}
+                  setPackages={props.setPackages}
+                  setStudio={props.setStudio}
+                  setSite={props.setSite}
+                />
+              )}
+              {actor.role === 'coach' && (
+                <CoachDashboard section={section} timezone={props.timezone} show={props.show} go={go} />
+              )}
+            </>
           )}
         </Suspense>
       </DashboardShell>

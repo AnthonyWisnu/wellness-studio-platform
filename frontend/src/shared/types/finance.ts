@@ -1,4 +1,39 @@
-export type PageResult<T> = { items: T[]; page: number; limit: number; total: number }
+export type PaymentListingSummary = {
+  cleanRevenueIdr: number
+  cleanCount: number
+  pendingCount: number
+  reviewCount: number
+  reviewAmountIdr: number
+}
+
+export type BookingListingSummary = {
+  confirmedRevenueIdr: number
+  confirmedCount: number
+  pendingCount: number
+  cancelledCount: number
+}
+
+export type WalletListingSummary = {
+  totalBalanceIdr: number
+  positiveWalletsCount: number
+}
+
+export type WithdrawalSummary = {
+  pendingCount: number
+  pendingAmountIdr: number
+  completedCount: number
+  completedAmountIdr: number
+  rejectedCount: number
+  rejectedAmountIdr: number
+}
+
+export type PageResult<T, S = PaymentListingSummary> = {
+  items: T[]
+  page: number
+  limit: number
+  total: number
+  summary?: S
+}
 
 export type AdminBookingRecord = {
   id: string
@@ -75,4 +110,4 @@ export type AdminWalletEntry = {
   createdAt: string
 }
 
-export type AdminWalletLedger = PageResult<AdminWalletEntry> & { customer: AdminWalletRecord }
+export type AdminWalletLedger = PageResult<AdminWalletEntry, never> & { customer: AdminWalletRecord }

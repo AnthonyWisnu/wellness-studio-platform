@@ -95,22 +95,12 @@ export function useAuth({ go, show, setBusy, resetCustomer }: Options) {
     }
   }
 
-  async function changePassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function completeForcedPasswordChange() {
     setBusy(true)
-    const form = new FormData(event.currentTarget)
     try {
-      await api('/auth/change-password', {
-        method: 'POST',
-        body: {
-          currentPassword: String(form.get('currentPassword')),
-          newPassword: String(form.get('newPassword')),
-        },
-      })
       setMustChangePassword(false)
       setActor(await api<Actor>('/me'))
       go('/dashboard')
-      show('Kata sandi baru tersimpan.')
     } catch (error) {
       show(errorMessage(error))
     } finally {
@@ -139,7 +129,7 @@ export function useAuth({ go, show, setBusy, resetCustomer }: Options) {
     authMode,
     setAuthMode,
     authenticate,
-    changePassword,
+    completeForcedPasswordChange,
     logout,
   }
 }

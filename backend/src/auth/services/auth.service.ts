@@ -11,6 +11,7 @@ import type { Response } from 'express';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { LEGAL_DOC_VERSIONS } from '../../shared/legal-versions';
+import { MailService } from '../../mail/mail.service';
 import { isHardenedRuntimeEnv } from '../../shared/utils/crypto-key-policy';
 import {
   AuthRequest,
@@ -44,6 +45,7 @@ export class AuthService {
   constructor(
     private readonly db: Db,
     @Optional() audit?: AuditService,
+    @Optional() private readonly mail?: MailService,
   ) {
     this.audit = audit ?? new AuditService(db);
   }
@@ -251,19 +253,51 @@ export class AuthService {
     if (body.newPassword === body.currentPassword) {
       throw new BadRequestException('Kata sandi baru harus berbeda dari kata sandi saat ini');
     }
-    const found = await this.db.query<{ password_hash: string }>(
-      'SELECT password_hash FROM app_users WHERE id = $1',
+    const found = await this.db.query<{
+      email: string;
+      full_name: string;
+      password_hash: string;
+      password_change_required: boolean;
+    }>(
+      'SELECT email, full_name, password_hash, password_change_required FROM app_users WHERE id = $1 AND disabled_at IS NULL',
       [actor.id],
     );
-    if (!found.rows[0] || !(await verifyPassword(body.currentPassword, found.rows[0].password_hash))) {
+    const user = found.rows[0];
+    if (!user) {
+      throw new ForbiddenException('Permintaan tidak dapat diproses');
+    }
+
+    const email = user.email.trim().toLowerCase();
+    if (await this.checkEmailLock(email)) {
       await this.audit.record({
         actorId: actor.id,
         targetUserId: actor.id,
-        action: 'change_password_failed',
+        action: 'change_password_locked',
+        reason: 'Percobaan ganti kata sandi dikunci sementara akibat kegagalan berulang',
+        resourceType: 'app_user',
+        resourceId: actor.id,
+        req,
+      });
+      throw new HttpException(
+        'Terlalu banyak percobaan gagal. Silakan tunggu 15 menit dan coba lagi.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    if (!(await verifyPassword(body.currentPassword, user.password_hash))) {
+      const failure = await this.recordLoginFailure(email);
+      await this.audit.record({
+        actorId: actor.id,
+        targetUserId: actor.id,
+        action: failure.locked ? 'change_password_locked' : 'change_password_failed',
+        resourceType: 'app_user',
+        resourceId: actor.id,
+        metadata: { failedCount: failure.failedCount },
         req,
       });
       throw new ForbiddenException('Kata sandi saat ini salah');
     }
+
     const nextHash = await hashPassword(body.newPassword);
     await this.db.transaction(async (client) => {
       await client.query(
@@ -276,12 +310,43 @@ export class AuthService {
         'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
         [actor.id],
       );
+      await client.query('DELETE FROM auth_login_attempts WHERE email = $1', [email]);
     });
     await regenerateSession(req);
     req.session.userId = actor.id;
     req.session.createdAt = Date.now();
     await this.db.query(`DELETE FROM "session" WHERE sess->>'userId' = $1 AND sid <> $2`, [actor.id, req.sessionID]);
-    await this.audit.record({ actorId: actor.id, targetUserId: actor.id, action: 'change_password', req });
+    await this.audit.record({
+      actorId: actor.id,
+      targetUserId: actor.id,
+      action: 'change_password',
+      resourceType: 'app_user',
+      resourceId: actor.id,
+      metadata: { role: actor.role, wasForced: Boolean(user.password_change_required) },
+      req,
+    });
+
+    if (this.mail) {
+      const mailService = this.mail;
+      const changedAt = new Date();
+      void this.db
+        .query<{ name: string; timezone: string }>(
+          "SELECT coalesce(name, 'Wellness Studio') AS name, coalesce(timezone, 'Asia/Makassar') AS timezone FROM studio WHERE id = 1",
+        )
+        .then((studioRes) => {
+          const studioName = studioRes.rows[0]?.name || 'Wellness Studio';
+          const timezone = studioRes.rows[0]?.timezone || 'Asia/Makassar';
+          return mailService.sendPasswordChanged({
+            to: email,
+            fullName: user.full_name,
+            studioName,
+            changedAt,
+            timezone,
+          });
+        })
+        .catch(() => undefined);
+    }
+
     return { changed: true };
   }
 }

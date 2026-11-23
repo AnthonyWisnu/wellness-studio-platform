@@ -4,9 +4,21 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Db } from '../../shared/db';
 import { AuthRequest, assertAnyPermission, assertPermission, SessionGuard } from '../../shared/security';
-import { BookingFilter, FinancePageFilter, LedgerFilter, PaymentFilter } from '../dto/finance-filter.dto';
+import {
+  BookingExportFilter,
+  BookingFilter,
+  FinancePageFilter,
+  LedgerExportFilter,
+  LedgerFilter,
+  PaymentExportFilter,
+  PaymentFilter,
+  WalletExportFilter,
+  WorkbookExportFilter,
+} from '../dto/finance-filter.dto';
 import { AdminFinanceService } from '../services/admin-finance.service';
+import { FinanceExportService } from '../services/finance-export.service';
 import { formatDateTagInTimezone } from '../utils/csv';
+import { sendExportFile } from '../utils/export-response';
 
 @ApiTags('admin finance')
 @ApiCookieAuth('wellness.sid')
@@ -14,9 +26,15 @@ import { formatDateTagInTimezone } from '../utils/csv';
 @Controller('admin')
 export class AdminFinanceController {
   private readonly service: AdminFinanceService;
+  private readonly exports: FinanceExportService;
 
-  constructor(db: Db, @Optional() financeService?: AdminFinanceService) {
+  constructor(
+    db: Db,
+    @Optional() financeService?: AdminFinanceService,
+    @Optional() exportService?: FinanceExportService,
+  ) {
     this.service = financeService ?? new AdminFinanceService(db);
+    this.exports = exportService ?? new FinanceExportService(db, this.service);
   }
 
   @Get('bookings')
@@ -27,6 +45,13 @@ export class AdminFinanceController {
   bookings(@Req() req: AuthRequest, @Query() filter: BookingFilter) {
     assertAnyPermission(req, 'finance_reports', 'classes_schedule', 'front_desk');
     return this.service.listBookings(filter);
+  }
+
+  @Get('bookings/export')
+  async exportBookings(@Req() req: AuthRequest, @Query() filter: BookingExportFilter, @Res() res: Response) {
+    const actor = assertPermission(req, 'finance_reports');
+    const exported = await this.exports.exportBookings(filter, actor.id, req);
+    sendExportFile(res, exported);
   }
 
   @Get('payments')
@@ -45,8 +70,13 @@ export class AdminFinanceController {
   }
 
   @Get('payments/export')
-  async exportPayments(@Req() req: AuthRequest, @Query() filter: PaymentFilter, @Res() res: Response) {
-    assertPermission(req, 'finance_reports');
+  async exportPayments(@Req() req: AuthRequest, @Query() filter: PaymentExportFilter, @Res() res: Response) {
+    const actor = assertPermission(req, 'finance_reports');
+    if (filter.format === 'xlsx') {
+      const exported = await this.exports.exportPayments(filter, actor.id, req);
+      sendExportFile(res, exported);
+      return;
+    }
     const exported = await this.service.exportPaymentsCsv(filter);
     const dateTag = formatDateTagInTimezone(new Date(), exported.timezone);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -68,6 +98,13 @@ export class AdminFinanceController {
     return this.service.listWallets(filter);
   }
 
+  @Get('wallets/export')
+  async exportWallets(@Req() req: AuthRequest, @Query() filter: WalletExportFilter, @Res() res: Response) {
+    const actor = assertPermission(req, 'finance_reports');
+    const exported = await this.exports.exportWallets(filter, actor.id, req);
+    sendExportFile(res, exported);
+  }
+
   @Get('wallets/:customerId/entries')
   @ApiOkResponse({ description: 'Buku saldo satu pelanggan, termasuk referensi dan saldo sesudah transaksi.' })
   walletEntries(
@@ -77,5 +114,24 @@ export class AdminFinanceController {
   ) {
     assertPermission(req, 'finance_reports');
     return this.service.listWalletEntries(customerId, filter);
+  }
+
+  @Get('wallets/:customerId/entries/export')
+  async exportWalletEntries(
+    @Req() req: AuthRequest,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Query() filter: LedgerExportFilter,
+    @Res() res: Response,
+  ) {
+    const actor = assertPermission(req, 'finance_reports');
+    const exported = await this.exports.exportWalletLedger(customerId, filter, actor.id, req);
+    sendExportFile(res, exported);
+  }
+
+  @Get('finance/export-workbook')
+  async exportWorkbook(@Req() req: AuthRequest, @Query() filter: WorkbookExportFilter, @Res() res: Response) {
+    const actor = assertAnyPermission(req, 'finance_reports', 'finance_payouts');
+    const exported = await this.exports.exportFullWorkbook(actor, filter, req);
+    sendExportFile(res, exported);
   }
 }

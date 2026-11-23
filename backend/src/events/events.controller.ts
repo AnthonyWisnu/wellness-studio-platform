@@ -8,12 +8,15 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common'
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger'
 import { Throttle } from '@nestjs/throttler'
+import { ArchiveQueryDto } from '../shared/dto/archive-query.dto'
 import { AuthRequest, assertPermission, assertRole, SessionGuard } from '../shared/security'
+import { parseArchiveFilter } from '../shared/utils/soft-delete'
 import { CreateEventDto, RegisterEventDto } from './events.dto'
 import { EventsService } from './events.service'
 
@@ -53,9 +56,9 @@ export class AdminEventsController {
   constructor(private readonly service: EventsService) {}
 
   @Get()
-  list(@Req() req: AuthRequest) {
+  list(@Req() req: AuthRequest, @Query() query?: ArchiveQueryDto) {
     assertPermission(req, 'community_events')
-    return this.service.listAdmin()
+    return this.service.listAdmin(parseArchiveFilter(query?.archived))
   }
 
   @Post()
@@ -82,8 +85,14 @@ export class AdminEventsController {
 
   @Delete(':id')
   delete(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
-    assertPermission(req, 'community_events')
-    return this.service.deleteEvent(id)
+    const admin = assertPermission(req, 'community_events')
+    return this.service.deleteEvent(id, admin.id, req)
+  }
+
+  @Post(':id/restore')
+  restore(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    const admin = assertPermission(req, 'community_events')
+    return this.service.restoreEvent(id, admin.id, req)
   }
 
   @Get(':id/registrations')

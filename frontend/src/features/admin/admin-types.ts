@@ -12,6 +12,7 @@ export type AdminTab =
   | 'content'
   | 'finance'
   | 'events'
+  | 'profile'
 export type GatewayForm = {
   merchantId: string
   clientKey: string

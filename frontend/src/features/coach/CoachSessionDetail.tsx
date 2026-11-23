@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
-import { AlertTriangle, ArrowLeft, CalendarDays, Clock, Search, ShieldCheck, UserCheck, UsersRound, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, ArrowLeft, CalendarDays, Clock, ShieldCheck, UserCheck, UsersRound } from 'lucide-react'
 import type { CoachParticipants, CoachSession } from '../../shared/api'
 import { formatDate, localDateTime } from '../../shared/format'
+import { filterCoachParticipants, type CoachParticipantFilter } from './coach-schedule.utils'
+import { CoachParticipantFilters } from './CoachParticipantFilters'
 import { CoachParticipantRow } from './CoachParticipantRow'
 
 type Props = {
   session: CoachSession
   details: CoachParticipants | null
+  loading: boolean
   timezone: string
   canMark: boolean
   busy: boolean
@@ -18,6 +21,7 @@ type Props = {
 export function CoachSessionDetail({
   session,
   details,
+  loading,
   timezone,
   canMark,
   busy,
@@ -25,131 +29,149 @@ export function CoachSessionDetail({
   onMark,
   onMarkAllPresent,
 }: Props) {
-  const [participantSearch, setParticipantSearch] = useState('')
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<CoachParticipantFilter>('all')
+
   useEffect(() => {
-    setParticipantSearch('')
+    setSearch('')
+    setFilter('all')
   }, [session.id])
 
-  const presentCount = details?.participants.filter((p) => p.present === true).length ?? 0
-  const absentCount = details?.participants.filter((p) => p.present === false).length ?? 0
-  const unrecordedCount = details?.participants.filter((p) => p.present === null).length ?? 0
-  const healthAlertCount = details?.participants.filter((p) => Boolean(p.healthNote)).length ?? 0
-  const normalizedSearch = participantSearch.trim().toLowerCase()
-  const filteredParticipants = details
-    ? normalizedSearch
-      ? details.participants.filter((p) => p.fullName.toLowerCase().includes(normalizedSearch))
-      : details.participants
-    : []
+  const participants = useMemo(() => details?.participants ?? [], [details])
+  const presentCount = participants.filter((p) => p.present === true).length
+  const absentCount = participants.filter((p) => p.present === false).length
+  const unrecordedCount = participants.filter((p) => p.present === null).length
+  const lobbyCount = participants.filter((p) => Boolean(p.lobbyCheckedIn)).length
+  const healthCount = participants.filter((p) => Boolean(p.healthNote)).length
+  const recordedPct = participants.length
+    ? Math.round(((presentCount + absentCount) / participants.length) * 100)
+    : 0
+
+  const filtered = useMemo(
+    () => filterCoachParticipants(participants, search, filter),
+    [participants, search, filter],
+  )
 
   return (
-    <div className="live-coach-detail-view">
-      <div className="live-coach-back-bar">
-        <button type="button" className="button button-outline" onClick={onBack}>
-          <ArrowLeft size={16} /> Kembali ke Jadwal Kelas
+    <div className="coach-detail-stack">
+      <div className="coach-back-row">
+        <button type="button" className="button button-outline coach-back-btn" onClick={onBack}>
+          <ArrowLeft size={16} aria-hidden="true" /> Kembali ke Jadwal
         </button>
       </div>
 
-      <div className="panel live-coach-detail-hero" style={{ marginBottom: '20px' }}>
-        <div className="live-coach-detail-header">
+      <section className="panel coach-detail-hero">
+        <div className="coach-detail-head">
           <span className="eyebrow">SESI KELAS · {session.category?.toUpperCase() || 'KELAS'}</span>
           <h2>{session.title}</h2>
-          <div className="live-coach-detail-meta">
+          <div className="coach-meta-line">
             <span>
-              <CalendarDays size={14} />
+              <CalendarDays size={14} aria-hidden="true" />
               {formatDate(session.localDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </span>
             <span>
-              <Clock size={14} />
+              <Clock size={14} aria-hidden="true" />
               {localDateTime(session.startsAt, timezone)}
             </span>
             <span>
-              <UsersRound size={14} />
-              Kapasitas: {session.capacity} murid
+              <UsersRound size={14} aria-hidden="true" />
+              {details ? participants.length : session.participantCount} / {session.capacity} peserta
             </span>
           </div>
         </div>
 
-        <div className="live-coach-detail-stats">
-          <div className="live-stat-chip">
-            <span className="chip-label">Total Murid</span>
-            <strong className="chip-val">{details ? details.participants.length : session.participantCount}</strong>
+        <div className="coach-progress-wrap">
+          <div className="coach-progress-head">
+            <span>Progres pencatatan presensi</span>
+            <strong>
+              {presentCount + absentCount} / {participants.length} ({recordedPct}%)
+            </strong>
           </div>
-          <div className="live-stat-chip chip-success">
-            <span className="chip-label">Hadir</span>
-            <strong className="chip-val">{presentCount}</strong>
+          <div className="coach-progress-track" aria-hidden="true">
+            <div className="coach-progress-fill" style={{ width: `${recordedPct}%` }} />
           </div>
-          <div className="live-stat-chip chip-warning">
-            <span className="chip-label">Belum Dicatat</span>
-            <strong className="chip-val">{unrecordedCount}</strong>
-          </div>
-          {absentCount > 0 && (
-            <div className="live-stat-chip chip-muted">
-              <span className="chip-label">Tidak Hadir</span>
-              <strong className="chip-val">{absentCount}</strong>
-            </div>
-          )}
         </div>
 
-        {canMark && details && details.participants.length > 0 && (
-          <div className="live-coach-quick-toolbar">
+        <div className="coach-stat-grid">
+          <div className="coach-stat-box">
+            <span>Tiba di lobi</span>
+            <strong>{lobbyCount}</strong>
+          </div>
+          <div className="coach-stat-box is-success">
+            <span>Hadir</span>
+            <strong>{presentCount}</strong>
+          </div>
+          <div className="coach-stat-box is-warning">
+            <span>Belum dicatat</span>
+            <strong>{unrecordedCount}</strong>
+          </div>
+          <div className="coach-stat-box">
+            <span>Tidak hadir</span>
+            <strong>{absentCount}</strong>
+          </div>
+        </div>
+
+        {healthCount > 0 && (
+          <button
+            type="button"
+            className="coach-health-banner"
+            onClick={() => setFilter((prev) => (prev === 'health' ? 'all' : 'health'))}
+          >
+            <AlertTriangle size={18} aria-hidden="true" />
+            <div>
+              <strong>{healthCount} peserta memiliki catatan medis</strong>
+              <p>Ketuk untuk menyaring peserta dengan catatan medis sebelum kelas dimulai.</p>
+            </div>
+          </button>
+        )}
+
+        {canMark && participants.length > 0 && (
+          <div className="coach-bulk-bar">
             <button
               type="button"
-              className="button button-primary"
+              className="button button-primary coach-bulk-btn"
               disabled={busy || unrecordedCount === 0}
               onClick={onMarkAllPresent}
             >
-              <UserCheck size={15} /> Tandai Semua Hadir ({unrecordedCount})
+              <UserCheck size={16} aria-hidden="true" />
+              Tandai belum dicatat hadir ({unrecordedCount})
             </button>
-            <span className="live-coach-period-info">
-              <ShieldCheck size={14} /> Presensi dibuka sejak kelas dimulai s/d 24 jam setelah selesai
+            <span className="coach-window-note">
+              <ShieldCheck size={15} aria-hidden="true" />
+              Catatan medis dibuka 60 menit sebelum kelas dimulai; presensi aktif sampai 24 jam setelah selesai.
             </span>
           </div>
         )}
+      </section>
 
-        {healthAlertCount > 0 && (
-          <div className="live-health-summary-banner">
-            <AlertTriangle size={18} />
-            <div>
-              <strong>Perhatian: {healthAlertCount} Peserta Memiliki Catatan Medis</strong>
-              <p>Harap perhatikan kondisi kesehatan khusus sebelum memulai latihan.</p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="panel">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '16px' }}>
-          <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Daftar Murid Terdaftar</h3>
-          {details && details.participants.length > 0 && (
-            <div className="live-coach-search-box" style={{ flex: '1 1 240px', maxWidth: '340px' }}>
-              <Search size={14} style={{ color: 'var(--muted)' }} />
-              <input
-                type="text"
-                placeholder="Cari nama murid..."
-                aria-label="Cari nama murid"
-                value={participantSearch}
-                onChange={(e) => setParticipantSearch(e.target.value)}
-              />
-              {participantSearch && (
-                <button
-                  type="button"
-                  aria-label="Bersihkan pencarian"
-                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted)' }}
-                  onClick={() => setParticipantSearch('')}
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          )}
+      <section className="panel coach-roster-panel">
+        <div className="coach-roster-header">
+          <h3>Daftar Peserta ({filtered.length})</h3>
         </div>
-        {!details ? (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)' }}>
-            <p>Memuat daftar peserta...</p>
+
+        {!loading && participants.length > 0 && (
+          <CoachParticipantFilters
+            search={search}
+            filter={filter}
+            totalCount={participants.length}
+            pendingCount={unrecordedCount}
+            lobbyCount={lobbyCount}
+            healthCount={healthCount}
+            onSearchChange={setSearch}
+            onFilterChange={setFilter}
+          />
+        )}
+
+        {loading || !details ? (
+          <div className="coach-skeleton-list" role="status" aria-live="polite">
+            <div className="coach-skeleton-card" />
+            <div className="coach-skeleton-card" />
+            <div className="coach-skeleton-card" />
+            <span className="sr-only">Memuat daftar peserta...</span>
           </div>
-        ) : filteredParticipants.length ? (
-          <div className="live-coach-participants-list">
-            {filteredParticipants.map((person) => (
+        ) : filtered.length > 0 ? (
+          <div className="coach-roster-list">
+            {filtered.map((person) => (
               <CoachParticipantRow
                 key={person.bookingId}
                 person={person}
@@ -159,33 +181,33 @@ export function CoachSessionDetail({
               />
             ))}
           </div>
-        ) : details.participants.length ? (
-          <div
-            className="panel"
-            style={{ background: '#f8fafc', textAlign: 'center', padding: '28px', border: '1px dashed var(--line)' }}
-          >
-            <p style={{ margin: '0 0 12px', color: 'var(--muted)' }}>
-              Tidak ada murid dengan nama &ldquo;{participantSearch.trim()}&rdquo;.
-            </p>
-            <button type="button" className="button button-outline" onClick={() => setParticipantSearch('')}>
-              Reset pencarian
+        ) : participants.length > 0 ? (
+          <div className="coach-empty-box">
+            <p>Tidak ada peserta yang cocok dengan pencarian atau filter aktif.</p>
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => {
+                setSearch('')
+                setFilter('all')
+              }}
+            >
+              Tampilkan semua peserta
             </button>
           </div>
         ) : (
-          <div
-            className="panel"
-            style={{ background: '#f8fafc', textAlign: 'center', padding: '28px', border: '1px dashed var(--line)' }}
-          >
-            <p style={{ margin: 0, color: 'var(--muted)' }}>Belum ada peserta terkonfirmasi untuk sesi ini.</p>
+          <div className="coach-empty-box">
+            <p>Belum ada peserta terkonfirmasi untuk sesi kelas ini.</p>
           </div>
         )}
 
         {!canMark && (
-          <p className="live-note" style={{ marginTop: '18px' }}>
-            <ShieldCheck size={15} /> Presensi dapat diubah sejak kelas dimulai sampai 24 jam setelah selesai.
+          <p className="coach-window-note" style={{ marginTop: '16px' }}>
+            <ShieldCheck size={15} aria-hidden="true" />
+            Tombol presensi dapat digunakan mulai saat kelas berlangsung hingga 24 jam setelah selesai.
           </p>
         )}
-      </div>
+      </section>
     </div>
   )
 }

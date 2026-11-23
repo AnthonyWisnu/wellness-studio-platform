@@ -3,11 +3,12 @@ import { api, type AdminLocker, type AdminLockers, type BatchLockerResult, type 
 import { useConfirm } from '../../../shared/confirm-context'
 import { errorMessage } from '../../../shared/errors'
 
-export type LockerFilterTab = 'all' | 'available' | 'assigned' | 'maintenance'
+export type LockerFilterTab = 'all' | 'available' | 'assigned' | 'maintenance' | 'archived'
 
 export function useAdminLockers(show: (message: string) => void) {
   const confirm = useConfirm()
   const [data, setData] = useState<AdminLockers | null>(null)
+  const [archivedLockers, setArchivedLockers] = useState<AdminLocker[]>([])
   const [members, setMembers] = useState<EligibleMember[]>([])
   const [selectedLocker, setSelectedLocker] = useState<string | null>(null)
   const [editingLocker, setEditingLocker] = useState<AdminLocker | null>(null)
@@ -17,7 +18,12 @@ export function useAdminLockers(show: (message: string) => void) {
   const [lockerQuery, setLockerQuery] = useState('')
 
   const load = useCallback(async () => {
-    setData(await api<AdminLockers>('/admin/lockers'))
+    const [activeRes, archivedRes] = await Promise.all([
+      api<AdminLockers>('/admin/lockers?archived=active'),
+      api<AdminLockers>('/admin/lockers?archived=archived'),
+    ])
+    setData(activeRes)
+    setArchivedLockers(archivedRes.lockers)
   }, [])
 
   const loadMembers = useCallback(async (q: string) => {
@@ -81,10 +87,10 @@ export function useAdminLockers(show: (message: string) => void) {
   async function handleDelete(locker: AdminLocker) {
     if (
       !(await confirm({
-        title: `Hapus Loker ${locker.code}?`,
+        title: `Arsipkan Loker ${locker.code}?`,
         description:
-          'Loker yang belum pernah memiliki riwayat pemakaian akan dihapus permanen. Loker yang pernah digunakan dapat ditandai Perawatan sebagai gantinya.',
-        confirmLabel: 'Hapus loker',
+          'Loker akan dipindahkan ke Arsip agar riwayat pemakaian lama tetap terjaga dan nomor kode dapat dipakai ulang atau dipulihkan kembali.',
+        confirmLabel: 'Arsipkan loker',
         tone: 'danger',
       }))
     ) {
@@ -94,7 +100,20 @@ export function useAdminLockers(show: (message: string) => void) {
     try {
       await api(`/admin/lockers/${locker.id}`, { method: 'DELETE' })
       await load()
-      show(`Loker ${locker.code} berhasil dihapus.`)
+      show(`Loker ${locker.code} dipindahkan ke Arsip.`)
+    } catch (error) {
+      show(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleRestore(locker: AdminLocker) {
+    setBusy(true)
+    try {
+      await api(`/admin/lockers/${locker.id}/restore`, { method: 'POST' })
+      await load()
+      show(`Loker ${locker.code} berhasil dipulihkan.`)
     } catch (error) {
       show(errorMessage(error))
     } finally {
@@ -171,8 +190,10 @@ export function useAdminLockers(show: (message: string) => void) {
   const availableCount = lockersList.filter((l) => l.active && !l.customerId).length
   const assignedCount = lockersList.filter((l) => Boolean(l.customerId)).length
   const maintenanceCount = lockersList.filter((l) => !l.active).length
+  const archivedCount = archivedLockers.length
 
-  const filteredLockers = lockersList.filter((row) => {
+  const sourceList = filterTab === 'archived' ? archivedLockers : lockersList
+  const filteredLockers = sourceList.filter((row) => {
     if (filterTab === 'available' && (!row.active || Boolean(row.customerId))) return false
     if (filterTab === 'assigned' && !row.customerId) return false
     if (filterTab === 'maintenance' && row.active) return false
@@ -207,11 +228,13 @@ export function useAdminLockers(show: (message: string) => void) {
     availableCount,
     assignedCount,
     maintenanceCount,
+    archivedCount,
     loadMembers,
     handleCreateSingle,
     handleCreateBatch,
     handleUpdateCode,
     handleDelete,
+    handleRestore,
     handleToggleStatus,
     handleAssign,
     handleRelease,
