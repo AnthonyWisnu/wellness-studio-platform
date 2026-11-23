@@ -3,8 +3,8 @@ import { ApiCookieAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { Equals, IsBoolean, IsString, Length } from 'class-validator';
 import { Db } from '../shared/db';
 import { AuthRequest, assertRole, SessionGuard } from '../shared/security';
-import { LEGAL_DOC_VERSIONS } from '../shared/legal-versions';
-import { getHealthSnapshotRetentionDays } from '../config/app-config';
+import { readActiveConsentVersions } from '../legal/legal.service';
+import { readPolicyHealthRetentionDays } from '../shared/studio-settings.service';
 import { decryptHealth, encryptHealth } from './health-crypto';
 
 class HealthDto {
@@ -50,12 +50,13 @@ export class HealthService {
       await client.query('SELECT id FROM app_users WHERE id=$1 FOR UPDATE', [customerId]);
       const timestamp = await client.query<{ at: Date }>('SELECT clock_timestamp() AS at');
       const at = timestamp.rows[0].at;
+      const consentVersions = await readActiveConsentVersions(client);
       await client.query(
         `INSERT INTO health_profiles (customer_id,note,consented_at,consent_version,updated_at)
          VALUES ($1,$2,$3,$4,$3)
          ON CONFLICT (customer_id) DO UPDATE
            SET note=$2,consented_at=$3,consent_version=$4,updated_at=$3`,
-        [customerId, encrypted, at, LEGAL_DOC_VERSIONS.health_data],
+        [customerId, encrypted, at, consentVersions.health_data],
       );
       await client.query('INSERT INTO health_profile_revisions (customer_id,note,recorded_at) VALUES ($1,$2,$3)', [
         customerId,
@@ -65,7 +66,7 @@ export class HealthService {
       await client.query(
         `INSERT INTO user_consents (user_id, document_type, document_version, ip_address, user_agent)
          VALUES ($1, 'health_data', $2, $3, $4)`,
-        [customerId, LEGAL_DOC_VERSIONS.health_data, ip, ua],
+        [customerId, consentVersions.health_data, ip, ua],
       );
     });
     return this.read(customerId);
@@ -87,7 +88,7 @@ export class HealthService {
    * Terpisah sepenuhnya dari retensi data transaksi keuangan.
    */
   async cleanup() {
-    const retentionDays = getHealthSnapshotRetentionDays();
+    const retentionDays = await readPolicyHealthRetentionDays(this.db);
     await this.db.query('DELETE FROM health_snapshots WHERE delete_after <= now()');
     await this.db.query(
       `DELETE FROM health_profile_revisions r

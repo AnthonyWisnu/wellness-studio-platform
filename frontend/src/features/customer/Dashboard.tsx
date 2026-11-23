@@ -22,6 +22,8 @@ type Props = {
   purchases: PackagePurchase[]
   timezone: string
   studioName?: string
+  healthRetentionDays?: number
+  minWithdrawalIdr?: number
   busy: boolean
   go: (path: string) => void
   paymentAction: (id: string, refresh: boolean) => void
@@ -47,6 +49,8 @@ export function CustomerDashboard({
   purchases,
   timezone,
   studioName,
+  healthRetentionDays = 90,
+  minWithdrawalIdr = 10000,
   busy,
   go,
   paymentAction,
@@ -120,7 +124,13 @@ export function CustomerDashboard({
       )}
       {section === 'wallet' && (
         <>
-          <CustomerWalletPanel balance={balance} timezone={timezone} show={show} onChanged={onWalletChanged} />
+          <CustomerWalletPanel
+            balance={balance}
+            timezone={timezone}
+            minWithdrawalIdr={minWithdrawalIdr}
+            show={show}
+            onChanged={onWalletChanged}
+          />
           {member && <CustomerLockerPanel show={show} />}
         </>
       )}
@@ -128,6 +138,7 @@ export function CustomerDashboard({
         <CustomerProfilePanel
           actor={actor}
           timezone={timezone}
+          healthRetentionDays={healthRetentionDays}
           onNameChanged={onNameChanged}
           onAvatarChanged={onAvatarChanged}
           onAccountDeleted={onAccountDeleted}

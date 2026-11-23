@@ -6,9 +6,9 @@ import { type Actor, type AuthRequest, verifyPassword } from '../../shared/secur
 import { decryptHealth } from '../../health/health-crypto';
 import { decryptPayoutAccount, maskAccountNumber } from '../../finance/payout-crypto';
 import { deleteMediaFile } from '../../shared/media-storage';
-import { LEGAL_DOC_VERSIONS } from '../../shared/legal-versions';
+import { readActiveConsentVersions } from '../../legal/legal.service';
 import { isHardenedRuntimeEnv } from '../../shared/utils/crypto-key-policy';
-import { getHealthSnapshotRetentionDays } from '../../config/app-config';
+import { readPolicyHealthRetentionDays } from '../../shared/studio-settings.service';
 import type { DeleteAccountDto } from '../dto/privacy.dto';
 
 @Injectable()
@@ -148,11 +148,16 @@ export class PrivacyService {
       req,
     });
 
+    const [legalDocumentVersions, healthSnapshotRetentionDays] = await Promise.all([
+      readActiveConsentVersions(this.db),
+      readPolicyHealthRetentionDays(this.db),
+    ]);
+
     return {
       exportedAt: new Date().toISOString(),
-      legalDocumentVersions: LEGAL_DOC_VERSIONS,
+      legalDocumentVersions,
       retentionPolicy: {
-        healthSnapshotRetentionDays: getHealthSnapshotRetentionDays(),
+        healthSnapshotRetentionDays,
         financialRecordsNote:
           'Catatan transaksi keuangan dan audit dipertahankan terpisah sesuai ketentuan akuntansi dan perpajakan yang berlaku.',
       },

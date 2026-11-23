@@ -244,6 +244,7 @@ export default function LiveApp() {
             busy={busy}
             authenticate={auth.authenticate}
             go={go}
+            cancellationCutoffMinutes={catalog.studio?.cancellationCutoffMinutes}
           />
         )}
         {path === '/lupa-sandi' && <ForgotPasswordPage go={go} show={show} />}
@@ -254,6 +255,7 @@ export default function LiveApp() {
             studioName={brand}
             studioAddress={catalog.site?.profile.address || catalog.studio?.address}
             contactEmail={catalog.site?.contact.email}
+            studio={catalog.studio}
             go={go}
           />
         )}
@@ -268,6 +270,8 @@ export default function LiveApp() {
             actor={auth.actor}
             authReady={auth.authReady}
             timezone={timezone}
+            seatHoldMinutes={catalog.studio?.seatHoldMinutes}
+            eventBookingCutoffMinutes={catalog.studio?.eventBookingCutoffMinutes}
           />
         )}
         {isDashboardPage && (
@@ -284,6 +288,8 @@ export default function LiveApp() {
             payments={payments}
             purchases={purchases}
             timezone={timezone}
+            studioHealthRetentionDays={catalog.studio?.healthRetentionDays}
+            studioMinWithdrawalIdr={catalog.studio?.minWithdrawalIdr}
             busy={busy}
             go={go}
             logout={auth.logout}

@@ -9,10 +9,11 @@ type HealthCardProps = {
   health: HealthProfile | null
   setHealth: (profile: HealthProfile | null) => void
   timezone: string
+  healthRetentionDays?: number
   show: (text: string) => void
 }
 
-export function HealthCard({ health, setHealth, timezone, show }: HealthCardProps) {
+export function HealthCard({ health, setHealth, timezone, healthRetentionDays = 90, show }: HealthCardProps) {
   const privacyId = useId()
   const confirm = useConfirm()
   const [note, setNote] = useState(health?.note ?? '')
@@ -77,7 +78,7 @@ export function HealthCard({ health, setHealth, timezone, show }: HealthCardProp
       <p id={privacyId}>
         Catatan ini bersifat opsional, disimpan terenkripsi, dan hanya dapat dibaca oleh pelatih
         kelas yang Anda ikuti saat sesi berlangsung. Snapshot kelas dihapus otomatis setelah masa
-        retensi kesehatan (bawaan 90 hari setelah kelas, terpisah dari arsip transaksi keuangan).
+        retensi kesehatan ({healthRetentionDays} hari setelah kelas, terpisah dari arsip transaksi keuangan).
         Anda dapat mencabut persetujuan dan menghapus seluruh data kesehatan kapan saja.{' '}
         <a href="/persetujuan-kesehatan" target="_blank" rel="noopener noreferrer">
           Baca rincian persetujuan data kesehatan

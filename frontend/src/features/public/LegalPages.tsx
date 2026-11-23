@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { AlertTriangle, ArrowLeft, Cookie, FileText, HeartPulse, ShieldCheck } from 'lucide-react'
+import { api, type LegalSettingsRecord, type PublicLegalDocumentResponse, type RenderedLegalDocument, type Studio } from '../../shared/api'
 import { STUDIO_PROFILE } from '../../config/studio-profile'
 import { getLegalDocumentView, type LegalDocumentKind } from './legal-content'
 
@@ -7,6 +9,7 @@ type LegalPageProps = {
   studioName: string
   studioAddress?: string
   contactEmail?: string
+  studio?: Studio | null
   go: (path: string) => void
 }
 
@@ -24,10 +27,48 @@ function LegalIcon({ kind }: { kind: LegalDocumentKind }) {
   return <FileText size={15} />
 }
 
-export function LegalPage({ kind, studioName, studioAddress, contactEmail, go }: LegalPageProps) {
-  const doc = getLegalDocumentView(kind, { studioName, studioAddress, contactEmail })
-  const isDraft = STUDIO_PROFILE.legalStatus !== 'approved'
-  const privacyEmail = STUDIO_PROFILE.pdpPicEmail || contactEmail || STUDIO_PROFILE.contactEmail
+export function LegalPage({ kind, studioName, studioAddress, contactEmail, studio, go }: LegalPageProps) {
+  const [liveData, setLiveData] = useState<PublicLegalDocumentResponse | null>(null)
+  const [fetchDone, setFetchDone] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    setLiveData(null)
+    setFetchDone(false)
+    void api<PublicLegalDocumentResponse>(`/public/legal/${kind}`)
+      .then((res) => {
+        if (active) setLiveData(res)
+      })
+      .catch(() => {
+        // Fallback otomatis ke templat lokal jika endpoint belum tersedia
+      })
+      .finally(() => {
+        if (active) setFetchDone(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [kind, studio?.cancellationCutoffMinutes, studio?.bookingCutoffMinutes, studio?.seatHoldMinutes, studio?.healthRetentionDays, studio?.minWithdrawalIdr])
+
+  if (!liveData && !fetchDone) {
+    return (
+      <main className="shell" style={{ padding: '48px 20px 72px', maxWidth: '840px' }}>
+        <p role="status" style={{ color: 'var(--color-muted)' }}>Memuat dokumen legal...</p>
+      </main>
+    )
+  }
+
+  const fallbackDoc = getLegalDocumentView(kind, { studioName, studioAddress, contactEmail, studio })
+  const liveDocument: RenderedLegalDocument | undefined = liveData?.document
+  const settings: LegalSettingsRecord | undefined = liveData?.settings
+
+  const doc = liveDocument ?? fallbackDoc
+  const isDraft = settings ? settings.legalStatus !== 'approved' : STUDIO_PROFILE.legalStatus !== 'approved'
+  const statusBanner = settings?.legalStatusBanner || STUDIO_PROFILE.legalStatusBanner
+  const legalEntityName = settings?.legalEntityName || STUDIO_PROFILE.legalEntityName
+  const nib = settings?.nib || STUDIO_PROFILE.nib
+  const pdpPicName = settings?.pdpPicName || STUDIO_PROFILE.pdpPicName
+  const privacyEmail = settings?.pdpPicEmail || STUDIO_PROFILE.pdpPicEmail || contactEmail || STUDIO_PROFILE.contactEmail
 
   return (
     <main className="shell" style={{ padding: '48px 20px 72px', maxWidth: '840px' }}>
@@ -63,12 +104,11 @@ export function LegalPage({ kind, studioName, studioAddress, contactEmail, go }:
           }}
         >
           <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <AlertTriangle size={15} /> Status Dokumen: {STUDIO_PROFILE.legalStatusBanner}
+            <AlertTriangle size={15} /> Status Dokumen: {statusBanner}
           </strong>
           <div style={{ marginTop: '4px' }}>
-            Halaman ini menampilkan titik awal kontekstual dan belum merupakan jaminan kepatuhan hukum.
-            Pengendali data contoh: {STUDIO_PROFILE.legalEntityName} (NIB: {STUDIO_PROFILE.nib}, PIC UU PDP:{' '}
-            {STUDIO_PROFILE.pdpPicName}).
+            Halaman ini menampilkan draf kontekstual untuk peninjauan konsultan hukum. Pengendali data:{' '}
+            {legalEntityName} (NIB: {nib || '-'}, PIC UU PDP: {pdpPicName}).
           </div>
         </div>
       )}
@@ -78,7 +118,7 @@ export function LegalPage({ kind, studioName, studioAddress, contactEmail, go }:
           <section key={clause.title} className="panel" style={{ padding: '20px' }}>
             <h2 style={{ fontSize: '18px', margin: '0 0 8px' }}>{clause.title}</h2>
             <p style={{ margin: 0, lineHeight: 1.65, color: 'var(--color-muted)' }}>{clause.body}</p>
-            {clause.riskReviewNote && (
+            {isDraft && clause.riskReviewNote && (
               <p
                 style={{
                   margin: '12px 0 0',
@@ -103,6 +143,10 @@ export function LegalPage({ kind, studioName, studioAddress, contactEmail, go }:
               <li key={basis}>{basis}</li>
             ))}
           </ul>
+          <p style={{ margin: '14px 0 0', fontSize: '12.5px', color: 'var(--color-muted)', lineHeight: 1.55 }}>
+            Pengendali Data: <strong>{legalEntityName}</strong>
+            {nib ? ` · NIB: ${nib}` : ''} · PIC UU PDP: {pdpPicName}
+          </p>
         </section>
       </div>
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Db } from '../../shared/db';
+import { readPolicyMinWithdrawalIdr } from '../../shared/studio-settings.service';
 import { AuditService } from '../../shared/audit.service';
 import { escapeLike, normalizeIdempotencyKey } from '../../shared/validators/input-helpers';
 import type { Actor, AuthRequest } from '../../shared/security';
@@ -79,6 +80,13 @@ export class WithdrawalService {
           accountName: existing.account_name,
           status: existing.status,
         };
+      }
+
+      const minWithdrawalIdr = await readPolicyMinWithdrawalIdr(client);
+      if (body.amountIdr < minWithdrawalIdr) {
+        throw new BadRequestException(
+          `Nominal penarikan minimal Rp ${minWithdrawalIdr.toLocaleString('id-ID')}.`,
+        );
       }
 
       const wallet = await client.query<{ balance_idr: string }>(

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { StudioPicture } from '../../shared/components/StudioPicture'
+import { formatDurationMinutes } from '../../shared/format'
 
 type LoginProps = {
   authMode: 'login' | 'register'
@@ -8,9 +9,17 @@ type LoginProps = {
   busy: boolean
   authenticate: (event: FormEvent<HTMLFormElement>) => void
   go: (path: string) => void
+  cancellationCutoffMinutes?: number
 }
 
-export function LoginPage({ authMode, setAuthMode, busy, authenticate, go }: LoginProps) {
+export function LoginPage({
+  authMode,
+  setAuthMode,
+  busy,
+  authenticate,
+  go,
+  cancellationCutoffMinutes = 60,
+}: LoginProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
@@ -75,7 +84,7 @@ export function LoginPage({ authMode, setAuthMode, busy, authenticate, go }: Log
                 <a href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer">
                   Syarat &amp; Ketentuan
                 </a>{' '}
-                (termasuk kebijakan pembatalan 1 jam sebelum kelas dan refund ke wallet).
+                (termasuk kebijakan pembatalan {formatDurationMinutes(cancellationCutoffMinutes)} sebelum kelas dan refund ke wallet).
               </label>
               <label className="live-checkbox">
                 <input

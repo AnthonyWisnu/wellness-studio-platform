@@ -5,6 +5,7 @@ import { Type } from 'class-transformer';
 import { Db } from '../shared/db';
 import { AuthRequest, validateSessionActor } from '../shared/security';
 import { notDeletedSql } from '../shared/utils/soft-delete';
+import { EVENT_CHECKOUT_MINUTES } from '../events/event-payment-state';
 import { resolveMidtransEnvironment } from '../payments/midtrans';
 
 export class SessionFilter {
@@ -26,14 +27,50 @@ export class PublicController {
   constructor(private readonly db: Db) {}
 
   @Get('studio')
-  @ApiOkResponse({ schema: { example: { name: 'Wellness Studio', slug: 'wellness-studio', timezone: 'Asia/Makassar', address: 'Denpasar, Bali', guestScheduleDays: 7, memberScheduleDays: 30 } } })
+  @ApiOkResponse({ schema: { example: { name: 'Wellness Studio', slug: 'wellness-studio', timezone: 'Asia/Makassar', address: 'Denpasar, Bali', guestScheduleDays: 7, memberScheduleDays: 30, bookingCutoffMinutes: 30, cancellationCutoffMinutes: 60, seatHoldMinutes: 15, monthlyClassQuota: 8, healthRetentionDays: 90, minWithdrawalIdr: 10000 } } })
   async studio() {
-    const found = await this.db.query<{ logoMediaId: string | null; heroMediaId: string | null }>('SELECT s.name,s.slug,s.description,s.address,s.timezone,s.hero_title AS "heroTitle",s.hero_subtitle AS "heroSubtitle",s.logo_media_id AS "logoMediaId",s.hero_media_id AS "heroMediaId",p.guest_schedule_days AS "guestScheduleDays",p.member_schedule_days AS "memberScheduleDays",p.seat_hold_minutes AS "seatHoldMinutes" FROM studio s JOIN studio_policy p ON p.studio_id=s.id WHERE s.id=1');
+    const found = await this.db.query<{
+      name: string;
+      slug: string;
+      description: string;
+      address: string;
+      timezone: string;
+      heroTitle: string;
+      heroSubtitle: string;
+      logoMediaId: string | null;
+      heroMediaId: string | null;
+      guestScheduleDays: number;
+      memberScheduleDays: number;
+      bookingCutoffMinutes: number;
+      cancellationCutoffMinutes: number;
+      seatHoldMinutes: number;
+      monthlyClassQuota: number;
+      lockerEnabled: boolean;
+      healthRetentionDays: number;
+      minWithdrawalIdr: number;
+    }>(
+      `SELECT s.name, s.slug, s.description, s.address, s.timezone,
+              s.hero_title AS "heroTitle", s.hero_subtitle AS "heroSubtitle",
+              s.logo_media_id AS "logoMediaId", s.hero_media_id AS "heroMediaId",
+              p.guest_schedule_days AS "guestScheduleDays",
+              p.member_schedule_days AS "memberScheduleDays",
+              p.booking_cutoff_minutes AS "bookingCutoffMinutes",
+              p.cancellation_cutoff_minutes AS "cancellationCutoffMinutes",
+              p.seat_hold_minutes AS "seatHoldMinutes",
+              p.monthly_class_quota AS "monthlyClassQuota",
+              p.locker_enabled AS "lockerEnabled",
+              p.health_snapshot_retention_days AS "healthRetentionDays",
+              p.min_withdrawal_idr AS "minWithdrawalIdr"
+       FROM studio s
+       JOIN studio_policy p ON p.studio_id = s.id
+       WHERE s.id = 1`,
+    );
     if (!found.rows[0]) return null;
     const gallery = await this.db.query<{ media_id: string }>('SELECT media_id FROM studio_gallery WHERE studio_id=1 ORDER BY position');
     const { logoMediaId, heroMediaId, ...studio } = found.rows[0];
     return {
       ...studio,
+      eventBookingCutoffMinutes: EVENT_CHECKOUT_MINUTES,
       paymentEnvironment: resolveMidtransEnvironment(),
       logoUrl: logoMediaId ? `/api/v1/public/media/${logoMediaId}` : null,
       heroImageUrl: heroMediaId ? `/api/v1/public/media/${heroMediaId}` : null,

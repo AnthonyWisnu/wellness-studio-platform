@@ -40,6 +40,14 @@ export class PolicyDto {
   @IsInt() @Min(0) @Max(100) monthlyClassQuota!: number;
   @ApiProperty({ example: true })
   @IsBoolean() lockerEnabled!: boolean;
+  @ApiPropertyOptional({ example: 90, minimum: 1, maximum: 3650 })
+  @IsOptional()
+  @IsInt() @Min(1) @Max(3650)
+  healthRetentionDays?: number;
+  @ApiPropertyOptional({ example: 10000, minimum: 1000, maximum: 10000000 })
+  @IsOptional()
+  @IsInt() @Min(1000) @Max(10000000)
+  minWithdrawalIdr?: number;
   @ApiPropertyOptional({ example: 'WEL' })
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))

@@ -12,10 +12,12 @@ import { LockersModule } from './lockers/lockers.module';
 import { MembershipModule } from './membership/membership.module';
 import { PaymentsModule } from './payments/payments.module';
 import { EventsModule } from './events/events.module';
+import { LegalModule } from './legal/legal.module';
 import { RateLimitModule } from './shared/rate-limit';
 
 @Module({
   imports: [SharedModule, MailModule, RateLimitModule, AuthModule, CatalogModule, BookingModule, FinanceModule,
-    AttendanceModule, ContentModule, HealthModule, LockersModule, MembershipModule, PaymentsModule, EventsModule],
+    AttendanceModule, ContentModule, HealthModule, LockersModule, MembershipModule, PaymentsModule, EventsModule,
+    LegalModule],
 })
 export class AppModule {}

@@ -28,9 +28,9 @@ export class WithdrawalFilterDto {
 }
 
 export class CreateWithdrawalDto {
-  @ApiProperty({ example: 50000, minimum: 10000 })
+  @ApiProperty({ example: 50000, minimum: 1000 })
   @IsInt()
-  @Min(10000)
+  @Min(1000)
   @Max(100000000)
   amountIdr!: number;
 

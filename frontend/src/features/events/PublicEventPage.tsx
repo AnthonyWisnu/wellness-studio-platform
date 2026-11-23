@@ -15,6 +15,8 @@ type Props = {
   actor: Actor | null
   authReady: boolean
   timezone: string
+  seatHoldMinutes?: number
+  eventBookingCutoffMinutes?: number
 }
 
 export function PublicEventPage(props: Props) {
@@ -127,6 +129,8 @@ export function PublicEventPage(props: Props) {
               busy={flow.busy}
               actor={props.actor}
               timezone={props.timezone}
+              seatHoldMinutes={props.seatHoldMinutes}
+              eventBookingCutoffMinutes={props.eventBookingCutoffMinutes}
               fallbackDate={event.startDate === event.endDate ? event.startDate : undefined}
               submit={flow.submit}
             />

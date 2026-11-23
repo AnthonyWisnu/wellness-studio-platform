@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { randomBytes } from 'node:crypto';
 import { Db } from '../shared/db';
 import { StudioSettingsService } from '../shared/studio-settings.service';
-import { LEGAL_DOC_VERSIONS } from '../shared/legal-versions';
+import { readActiveConsentVersions } from '../legal/legal.service';
 import { type AuthRequest, validateSessionActor } from '../shared/security';
 import { notDeletedSql, type ArchiveFilterMode } from '../shared/utils/soft-delete';
 import type { CreateEventDto, RegisterEventDto } from './events.dto';
@@ -148,10 +148,11 @@ export class EventsService {
         [eventId, activity.id, customerId ?? null, dto.guestName.trim(), guestEmail, dto.guestPhone?.trim() ?? '', ticketCode],
       );
 
+      const consentVersions = await readActiveConsentVersions(client);
       await client.query(
         `INSERT INTO user_consents (user_id, guest_email, document_type, document_version, ip_address, user_agent)
          VALUES ($1, $2, 'terms', $3, $5, $6), ($1, $2, 'privacy', $4, $5, $6)`,
-        [customerId ?? null, customerId ? null : guestEmail, LEGAL_DOC_VERSIONS.terms, LEGAL_DOC_VERSIONS.privacy, ip, ua],
+        [customerId ?? null, customerId ? null : guestEmail, consentVersions.terms, consentVersions.privacy, ip, ua],
       );
 
       return {

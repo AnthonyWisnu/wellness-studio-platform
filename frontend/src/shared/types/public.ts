@@ -8,7 +8,14 @@ export type Studio = {
   heroSubtitle: string
   guestScheduleDays: number
   memberScheduleDays: number
+  bookingCutoffMinutes?: number
+  cancellationCutoffMinutes?: number
   seatHoldMinutes?: number
+  monthlyClassQuota?: number
+  lockerEnabled?: boolean
+  healthRetentionDays?: number
+  minWithdrawalIdr?: number
+  eventBookingCutoffMinutes?: number
   logoUrl: string | null
   heroImageUrl: string | null
   paymentEnvironment?: 'sandbox' | 'production'

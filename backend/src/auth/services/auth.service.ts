@@ -10,7 +10,7 @@ import {
 import type { Response } from 'express';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
-import { LEGAL_DOC_VERSIONS } from '../../shared/legal-versions';
+import { readActiveConsentVersions } from '../../legal/legal.service';
 import { MailService } from '../../mail/mail.service';
 import { isHardenedRuntimeEnv } from '../../shared/utils/crypto-key-policy';
 import {
@@ -115,10 +115,11 @@ export class AuthService {
         );
         const userId = result.rows[0].id;
         await client.query('INSERT INTO wallet_accounts (customer_id) VALUES ($1)', [userId]);
+        const consentVersions = await readActiveConsentVersions(client);
         await client.query(
           `INSERT INTO user_consents (user_id, guest_email, document_type, document_version, ip_address, user_agent)
            VALUES ($1, NULL, 'terms', $2, $4, $5), ($1, NULL, 'privacy', $3, $4, $5)`,
-          [userId, LEGAL_DOC_VERSIONS.terms, LEGAL_DOC_VERSIONS.privacy, ip, ua],
+          [userId, consentVersions.terms, consentVersions.privacy, ip, ua],
         );
         await this.audit.record(
           { actorId: userId, targetUserId: userId, action: 'register', req },

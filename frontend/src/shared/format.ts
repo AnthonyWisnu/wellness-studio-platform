@@ -1,5 +1,12 @@
 export const money = (value: number) => `Rp${new Intl.NumberFormat('id-ID').format(value)}`
 
+export function formatDurationMinutes(minutes: number): string {
+  const rounded = Math.max(0, Math.round(minutes))
+  if (rounded === 0) return '0 menit'
+  if (rounded >= 60 && rounded % 60 === 0) return `${rounded / 60} jam`
+  return `${rounded} menit`
+}
+
 export const formatDate = (value: string, options: Intl.DateTimeFormatOptions = {}) =>
   new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', ...options }).format(
     new Date(`${value}T12:00:00Z`),

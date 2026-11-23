@@ -12,6 +12,8 @@ type Props = {
   busy: boolean
   actor: Actor | null
   timezone: string
+  seatHoldMinutes?: number
+  eventBookingCutoffMinutes?: number
   fallbackDate?: string
   submit: (guest: {
     guestName: string
@@ -30,6 +32,8 @@ export function EventRegistrationForm({
   busy,
   actor,
   timezone,
+  seatHoldMinutes = 15,
+  eventBookingCutoffMinutes = 15,
   fallbackDate,
   submit,
 }: Props) {
@@ -90,7 +94,10 @@ export function EventRegistrationForm({
               ? `Tiket akan terdaftar atas nama ${actor.fullName} (${actor.email}).`
               : 'Masuk terlebih dahulu. Tiket diterbitkan setelah pembayaran dikonfirmasi.'}
           </p>
-          <p>Pendaftaran ditutup 15 menit sebelum kegiatan. Kursi ditahan selama 15 menit sejak checkout.</p>
+          <p>
+            Pendaftaran ditutup {eventBookingCutoffMinutes} menit sebelum kegiatan. Kursi ditahan selama{' '}
+            {seatHoldMinutes} menit sejak checkout.
+          </p>
           <p>Jika pembayaran terlambat dan kursi tidak tersedia, dana masuk ke wallet Anda.</p>
           <small>Pembayaran diproses aman melalui gerbang pembayaran Midtrans.</small>
         </div>

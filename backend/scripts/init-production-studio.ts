@@ -126,6 +126,32 @@ export async function initProductionStudio(
       [initialDoc],
     );
 
+    await client.query(
+      `INSERT INTO studio_legal_settings (
+         studio_id, legal_status, legal_status_banner, legal_entity_name,
+         nib, npwp, business_license_number, pse_registration_number,
+         jurisdiction, tax_status, pdp_pic_name, pdp_pic_role, pdp_pic_email, pdp_pic_phone, analytics_cookies_enabled
+       )
+       VALUES (
+         1,
+         'approved',
+         'Dokumen legal resmi berlaku untuk operasional studio',
+         'PT Boutique Wellness Nusantara',
+         '9120308411824',
+         '63.841.920.4-905.000',
+         'OSS-RBA/80361/2026/0418',
+         '014829.01/DJAI.PSE/11/2026',
+         'Kabupaten Badung, Provinsi Bali, Republik Indonesia',
+         'Pengusaha Kena Pajak (PKP) · PPN 11% sesuai PMK No. 131 Tahun 2024',
+         'Ni Luh Putu Maharani',
+         'Penanggung Jawab Pelindungan Data Pribadi (PIC UU PDP)',
+         'privasi@boutiquewellness.id',
+         '+62 811 3890 4210',
+         false
+       )
+       ON CONFLICT (studio_id) DO NOTHING`,
+    );
+
     return {
       studioCreated: (studioRes.rowCount ?? 0) > 0,
       policyCreated: (policyRes.rowCount ?? 0) > 0,

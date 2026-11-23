@@ -11,6 +11,7 @@ import '../dashboard/Panels.css'
 export function CustomerProfilePanel({
   actor,
   timezone,
+  healthRetentionDays = 90,
   onNameChanged,
   onAvatarChanged,
   onAccountDeleted,
@@ -18,6 +19,7 @@ export function CustomerProfilePanel({
 }: {
   actor: Actor
   timezone: string
+  healthRetentionDays?: number
   onNameChanged: (name: string) => void
   onAvatarChanged?: (url: string | null) => void
   onAccountDeleted: () => void
@@ -99,6 +101,7 @@ export function CustomerProfilePanel({
           health={health}
           setHealth={setHealth}
           timezone={timezone}
+          healthRetentionDays={healthRetentionDays}
           show={show}
         />
       </div>

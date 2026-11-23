@@ -29,6 +29,7 @@ export type AppConfig = {
 };
 
 export const DEFAULT_HEALTH_SNAPSHOT_RETENTION_DAYS = 90;
+export const DEFAULT_MIN_WITHDRAWAL_IDR = 10_000;
 
 /** Membaca masa retensi snapshot catatan kesehatan (hari setelah kelas selesai), default 90 hari. */
 export function getHealthSnapshotRetentionDays(env: NodeJS.ProcessEnv = process.env): number {

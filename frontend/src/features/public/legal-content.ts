@@ -1,4 +1,6 @@
 import { STUDIO_PROFILE } from '../../config/studio-profile'
+import type { Studio } from '../../shared/api'
+import { formatDurationMinutes, money } from '../../shared/format'
 
 export type LegalDocumentKind = 'privacy' | 'terms' | 'cookies' | 'health'
 
@@ -20,14 +22,22 @@ const RISK_NOTE_PREFIX = 'Wajib ditinjau konsultan hukum atau pajak: '
 
 export function getLegalDocumentView(
   kind: LegalDocumentKind,
-  overrides: { studioName?: string; studioAddress?: string; contactEmail?: string },
+  overrides: { studioName?: string; studioAddress?: string; contactEmail?: string; studio?: Studio | null },
 ): LegalDocumentView {
-  const brand = overrides.studioName?.trim() || STUDIO_PROFILE.brandName
+  const brand = overrides.studioName?.trim() || overrides.studio?.name?.trim() || STUDIO_PROFILE.brandName
   const entity = STUDIO_PROFILE.legalEntityName
-  const address = overrides.studioAddress?.trim() || STUDIO_PROFILE.businessAddress
+  const address = overrides.studioAddress?.trim() || overrides.studio?.address?.trim() || STUDIO_PROFILE.businessAddress
   const privacyEmail = STUDIO_PROFILE.pdpPicEmail || overrides.contactEmail || STUDIO_PROFILE.contactEmail
-  const { freeCancelHours, seatHoldMinutes, bookingCutoffMinutes, minWithdrawalIdr, healthRetentionDays } =
-    STUDIO_PROFILE.rates
+  const timezone = overrides.studio?.timezone || STUDIO_PROFILE.timezone
+  const seatHoldMinutes = overrides.studio?.seatHoldMinutes ?? STUDIO_PROFILE.rates.seatHoldMinutes
+  const bookingCutoffMinutes = overrides.studio?.bookingCutoffMinutes ?? STUDIO_PROFILE.rates.bookingCutoffMinutes
+  const cancellationCutoffMinutes =
+    overrides.studio?.cancellationCutoffMinutes ?? STUDIO_PROFILE.rates.freeCancelHours * 60
+  const minWithdrawalIdr = overrides.studio?.minWithdrawalIdr ?? STUDIO_PROFILE.rates.minWithdrawalIdr
+  const healthRetentionDays = overrides.studio?.healthRetentionDays ?? STUDIO_PROFILE.rates.healthRetentionDays
+  const bookingCutoffText = formatDurationMinutes(bookingCutoffMinutes)
+  const cancellationWindowText = formatDurationMinutes(cancellationCutoffMinutes)
+  const minWithdrawalFormatted = money(minWithdrawalIdr)
 
   if (kind === 'privacy') {
     return {
@@ -75,11 +85,11 @@ export function getLegalDocumentView(
     return {
       title: `Syarat dan Ketentuan ${brand}`,
       eyebrow: `SYARAT & KETENTUAN · VERSI ${STUDIO_PROFILE.legalVersion.toUpperCase()}`,
-      intro: `Mengatur hubungan layanan antara pelanggan dan ${entity} (${brand}) di ${address}. Seluruh jadwal mengacu pada zona waktu WITA (${STUDIO_PROFILE.timezone}).`,
+      intro: `Mengatur hubungan layanan antara pelanggan dan ${entity} (${brand}) di ${address}. Seluruh jadwal mengacu pada zona waktu resmi studio (${timezone}).`,
       clauses: [
         {
           title: '1. Akun, Pemesanan Online, dan Penahanan Kursi',
-          body: `Pelanggan wajib menjaga kerahasiaan akun dan kata sandi. Pada tahap awal, pemesanan dilakukan secara daring hingga ${bookingCutoffMinutes} menit sebelum kelas dimulai. Checkout kelas berbayar menahan kursi selama ${seatHoldMinutes} menit. Jika pelunasan masuk setelah kursi dilepas dan kelas penuh, dana otomatis dikreditkan ke Saldo Wallet akun Anda.`,
+          body: `Pelanggan wajib menjaga kerahasiaan akun dan kata sandi. Pada tahap awal, pemesanan dilakukan secara daring hingga ${bookingCutoffText} sebelum kelas dimulai. Checkout kelas berbayar menahan kursi selama ${seatHoldMinutes} menit. Jika pelunasan masuk setelah kursi dilepas dan kelas penuh, dana otomatis dikreditkan ke Saldo Wallet akun Anda.`,
         },
         {
           title: '2. Tarif, Paket Membership, dan Perpajakan',
@@ -87,13 +97,13 @@ export function getLegalDocumentView(
           riskReviewNote: `${RISK_NOTE_PREFIX}tetapkan status PKP/PPN (ambang omzet Rp 4,8 miliar/tahun UU HPP No. 7/2021 & PMK 131/2024), pajak daerah setempat, pembebanan biaya MDR Midtrans, dan pencatatan paket diterima di muka.`,
         },
         {
-          title: `3. Kebijakan Pembatalan ${freeCancelHours} Jam dan Pengembalian Dana`,
-          body: `Pembatalan oleh pelanggan minimal ${freeCancelHours} jam sebelum kelas mengembalikan kuota penuh atau mengkreditkan 100% dana ke Saldo Wallet. Pembatalan kurang dari ${freeCancelHours} jam atau ketidakhadiran (no-show) tidak mengembalikan kuota atau dana. Apabila studio membatalkan kelas atau event berbayar, seluruh peserta otomatis menerima pengembalian kuota atau kredit penuh ke Saldo Wallet.`,
-          riskReviewNote: `${RISK_NOTE_PREFIX}rumusan penolakan refund < ${freeCancelHours} jam wajib ditinjau terhadap larangan klausula baku Pasal 18 ayat (1) huruf c dan ayat (3) UU No. 8 Tahun 1999 tentang Perlindungan Konsumen, termasuk pertimbangan pengecualian darurat medis atau reschedule.`,
+          title: `3. Kebijakan Pembatalan ${cancellationWindowText} dan Pengembalian Dana`,
+          body: `Pembatalan oleh pelanggan minimal ${cancellationWindowText} sebelum kelas mengembalikan kuota penuh atau mengkreditkan 100% dana ke Saldo Wallet. Pembatalan kurang dari ${cancellationWindowText} atau ketidakhadiran (no-show) tidak mengembalikan kuota atau dana. Apabila studio membatalkan kelas atau event berbayar, seluruh peserta otomatis menerima pengembalian kuota atau kredit penuh ke Saldo Wallet.`,
+          riskReviewNote: `${RISK_NOTE_PREFIX}rumusan penolakan refund < ${cancellationWindowText} wajib ditinjau terhadap larangan klausula baku Pasal 18 ayat (1) huruf c dan ayat (3) UU No. 8 Tahun 1999 tentang Perlindungan Konsumen, termasuk pertimbangan pengecualian darurat medis atau reschedule.`,
         },
         {
           title: '4. Saldo Wallet Internal dan Pencairan Dana',
-          body: `Saldo Wallet merupakan kredit pengembalian dana internal tertutup (closed-loop) yang dapat dipakai memesan kelas satuan atau diajukan pencairannya ke rekening bank/e-wallet atas nama pemilik akun minimal Rp ${minWithdrawalIdr.toLocaleString('id-ID')}, diverifikasi tim keuangan studio.`,
+          body: `Saldo Wallet merupakan kredit pengembalian dana internal tertutup (closed-loop) yang dapat dipakai memesan kelas satuan atau diajukan pencairannya ke rekening bank/e-wallet atas nama pemilik akun minimal ${minWithdrawalFormatted}, diverifikasi tim keuangan studio.`,
           riskReviewNote: `${RISK_NOTE_PREFIX}pastikan Saldo Wallet murni bersifat closed-loop refund credit (bukan uang elektronik berizin Bank Indonesia), tetapkan SLA hari kerja pencairan, biaya transfer antarbank, dan perlakuan dana mengendap.`,
         },
         {
@@ -123,7 +133,7 @@ export function getLegalDocumentView(
       clauses: [
         {
           title: '1. Cookie Esensial Keamanan dan Sesi',
-          body: 'Situs ini hanya memakai cookie esensial yang mutlak dibutuhkan agar login dan transaksi berjalan aman: (a) cookie sesi connect.sid berflag HttpOnly, Secure, SameSite=Lax (maksimal 7 hari untuk pelanggan, 24 jam untuk staf), dan (b) proteksi CSRF di sesi server (tidak disimpan di localStorage).',
+          body: 'Situs ini hanya memakai cookie esensial yang mutlak dibutuhkan agar login dan transaksi berjalan aman: (a) cookie sesi wellness.sid berflag HttpOnly, Secure, SameSite=Lax (maksimal 7 hari untuk pelanggan, 24 jam untuk staf), dan (b) proteksi CSRF di sesi server (tidak disimpan di localStorage).',
         },
         {
           title: '2. Cookie Pihak Ketiga Pembayaran dan Peta',

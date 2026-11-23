@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DEFAULT_HEALTH_SNAPSHOT_RETENTION_DAYS, DEFAULT_MIN_WITHDRAWAL_IDR } from '../../config/app-config';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
 import { StudioSettingsService } from '../../shared/studio-settings.service';
@@ -34,15 +35,33 @@ export class CatalogAdminService {
   ) {}
 
   async getPolicies() {
-    const found = await this.db.query(
+    const found = await this.db.query<{
+      guestScheduleDays: number;
+      memberScheduleDays: number;
+      bookingCutoffMinutes: number;
+      cancellationCutoffMinutes: number;
+      seatHoldMinutes: number;
+      monthlyClassQuota: number;
+      lockerEnabled: boolean;
+      healthRetentionDays?: number;
+      minWithdrawalIdr?: number;
+    }>(
       `SELECT guest_schedule_days AS "guestScheduleDays", member_schedule_days AS "memberScheduleDays",
               booking_cutoff_minutes AS "bookingCutoffMinutes", cancellation_cutoff_minutes AS "cancellationCutoffMinutes",
               seat_hold_minutes AS "seatHoldMinutes", monthly_class_quota AS "monthlyClassQuota",
-              locker_enabled AS "lockerEnabled"
+              locker_enabled AS "lockerEnabled",
+              health_snapshot_retention_days AS "healthRetentionDays",
+              min_withdrawal_idr AS "minWithdrawalIdr"
        FROM studio_policy WHERE studio_id = 1`,
     );
     const bookingCodePrefix = await this.studioSettings.getBookingCodePrefix();
-    return { ...found.rows[0], bookingCodePrefix };
+    const row = found.rows[0] ?? {};
+    return {
+      ...row,
+      healthRetentionDays: row.healthRetentionDays ?? DEFAULT_HEALTH_SNAPSHOT_RETENTION_DAYS,
+      minWithdrawalIdr: row.minWithdrawalIdr ?? DEFAULT_MIN_WITHDRAWAL_IDR,
+      bookingCodePrefix,
+    };
   }
 
   async setPolicies(adminId: string, body: PolicyDto, req: AuthRequest) {
@@ -55,7 +74,10 @@ export class CatalogAdminService {
         `UPDATE studio_policy
          SET guest_schedule_days=$1, member_schedule_days=$2, booking_cutoff_minutes=$3,
              cancellation_cutoff_minutes=$4, seat_hold_minutes=$5, monthly_class_quota=$6,
-             locker_enabled=$7, updated_at=now()
+             locker_enabled=$7,
+             health_snapshot_retention_days=COALESCE($8, health_snapshot_retention_days),
+             min_withdrawal_idr=COALESCE($9, min_withdrawal_idr),
+             updated_at=now()
          WHERE studio_id=1`,
         [
           body.guestScheduleDays,
@@ -65,6 +87,8 @@ export class CatalogAdminService {
           body.seatHoldMinutes,
           body.monthlyClassQuota,
           body.lockerEnabled,
+          body.healthRetentionDays ?? null,
+          body.minWithdrawalIdr ?? null,
         ],
       );
       await this.audit.record(
@@ -81,6 +105,8 @@ export class CatalogAdminService {
             seatHoldMinutes: body.seatHoldMinutes,
             monthlyClassQuota: body.monthlyClassQuota,
             lockerEnabled: body.lockerEnabled,
+            ...(body.healthRetentionDays !== undefined ? { healthRetentionDays: body.healthRetentionDays } : {}),
+            ...(body.minWithdrawalIdr !== undefined ? { minWithdrawalIdr: body.minWithdrawalIdr } : {}),
             ...(updatedPrefix !== undefined ? { bookingCodePrefix: updatedPrefix } : {}),
           },
           req,

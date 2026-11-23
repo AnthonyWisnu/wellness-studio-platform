@@ -17,11 +17,13 @@ type WalletEntry = {
 export function CustomerWalletPanel({
   balance,
   timezone,
+  minWithdrawalIdr = 10000,
   show,
   onChanged,
 }: {
   balance: number
   timezone: string
+  minWithdrawalIdr?: number
   show: (text: string) => void
   onChanged: () => Promise<void>
 }) {
@@ -59,19 +61,23 @@ export function CustomerWalletPanel({
             type="button"
             className="button button-outline"
             onClick={() => setWithdrawOpen(true)}
-            disabled={balance < 10000}
-            title={balance < 10000 ? 'Batas minimum pencairan saldo adalah Rp 10.000' : undefined}
+            disabled={balance < minWithdrawalIdr}
+            title={
+              balance < minWithdrawalIdr
+                ? `Batas minimum pencairan saldo adalah ${money(minWithdrawalIdr)}`
+                : undefined
+            }
           >
             <ArrowUpRight size={15} /> Tarik Saldo ke Rekening / E-Wallet
           </button>
-          {!payoutAvailable && balance >= 10000 && (
+          {!payoutAvailable && balance >= minWithdrawalIdr && (
             <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#991b1b', lineHeight: 1.5 }} role="status">
               Layanan pengajuan pencairan sementara belum tersedia. Hubungi pengelola studio.
             </p>
           )}
-          {balance < 10000 && (
+          {balance < minWithdrawalIdr && (
             <p style={{ margin: '8px 0 0', fontSize: '11px', color: 'var(--color-muted)', lineHeight: 1.5 }}>
-              * Batas minimum pencairan dana adalah <strong>Rp 10.000</strong>. Saldo aktif Anda sebesar{' '}
+              * Batas minimum pencairan dana adalah <strong>{money(minWithdrawalIdr)}</strong>. Saldo aktif Anda sebesar{' '}
               <strong>{money(balance)}</strong> dapat digunakan langsung sebagai potongan saat memesan kelas berikutnya.
             </p>
           )}
@@ -114,6 +120,7 @@ export function CustomerWalletPanel({
       <WalletWithdrawModal
         open={withdrawOpen}
         balance={balance}
+        minWithdrawalIdr={minWithdrawalIdr}
         payoutAvailable={payoutAvailable}
         onClose={() => setWithdrawOpen(false)}
         onSuccess={() => {

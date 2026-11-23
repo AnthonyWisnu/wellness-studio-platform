@@ -143,6 +143,39 @@ export function AdminPolicy({
             Prefix identitas studio untuk tiket dan kartu pesanan (2-6 huruf/angka, contoh: WEL).
           </small>
         </label>
+        <label>
+          Retensi catatan kesehatan (hari)
+          <input
+            type="number"
+            min={1}
+            max={3650}
+            value={policy.healthRetentionDays ?? 90}
+            onChange={(event) => {
+              const val = event.target.value === '' ? 90 : Number(event.target.value)
+              setPolicy({ ...policy, healthRetentionDays: Math.max(1, Math.min(3650, Math.round(val))) })
+            }}
+          />
+          <small style={hintStyle}>
+            Jumlah hari snapshot catatan kesehatan kelas disimpan sebelum dihapus otomatis (1 - 3650 hari, default 90).
+          </small>
+        </label>
+        <label>
+          Minimum penarikan wallet (Rp)
+          <input
+            type="number"
+            min={1000}
+            max={10000000}
+            step={1000}
+            value={policy.minWithdrawalIdr ?? 10000}
+            onChange={(event) => {
+              const val = event.target.value === '' ? 10000 : Number(event.target.value)
+              setPolicy({ ...policy, minWithdrawalIdr: Math.max(1000, Math.min(10000000, Math.round(val))) })
+            }}
+          />
+          <small style={hintStyle}>
+            Batas minimum pengajuan pencairan saldo wallet pelanggan ke rekening/e-wallet (Rp1.000 - Rp10.000.000).
+          </small>
+        </label>
       </div>
 
       <div className="admin-feature-switch-card">

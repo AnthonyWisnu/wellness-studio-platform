@@ -6,6 +6,8 @@ export type Policy = {
   seatHoldMinutes: number
   monthlyClassQuota: number
   lockerEnabled: boolean
+  healthRetentionDays?: number
+  minWithdrawalIdr?: number
   bookingCodePrefix?: string
 }
 

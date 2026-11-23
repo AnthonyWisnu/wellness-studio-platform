@@ -69,9 +69,10 @@ export async function prepareSnapIntent(db: Db, settings: PaymentSettings, order
         : undefined;
     const remainingMinutes = Math.max(1, Math.ceil((intent.expires_at.getTime() - Date.now()) / 60_000));
     const configuredHoldMinutes = Math.max(1, Math.min(60, Number(intent.seat_hold_minutes ?? 15)));
-    const expiryMinutes = intent.is_booking
-      ? Math.min(configuredHoldMinutes, remainingMinutes)
-      : Math.min(60, remainingMinutes);
+    const expiryMinutes =
+      intent.is_booking || Boolean(intent.event_registration_id)
+        ? Math.min(configuredHoldMinutes, remainingMinutes)
+        : Math.min(60, remainingMinutes);
     const snap = await provider.createSnapTransaction(
       orderId,
       intent.gross_amount_idr,

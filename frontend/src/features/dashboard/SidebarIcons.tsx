@@ -41,6 +41,10 @@ const ICON_PATHS: Record<string, { d: string; evenodd?: boolean }> = {
     d: 'M10 1.5 3 4.5v5c0 4.5 3 8.1 7 9.3 4-1.2 7-4.8 7-9.3v-5l-7-3Zm3.7 6.8-4.2 4.2-2.7-2.7 1.3-1.3 1.4 1.4 2.9-2.9 1.3 1.3Z',
     evenodd: true,
   },
+  legal: {
+    d: 'M4 2h8l4 4v12H4V2Zm2 2v12h8V7h-3V4H6Zm1.5 5.5h5V11h-5V9.5Zm0 3h5V14h-5v-1.5Z',
+    evenodd: true,
+  },
   content: {
     d: 'M2 3h16v4H2V3Zm0 6h10v8H2V9Zm12 0h4v8h-4V9Z',
   },

@@ -41,6 +41,8 @@ type Props = {
   payments: Payment[]
   purchases: PackagePurchase[]
   timezone: string
+  studioHealthRetentionDays?: number
+  studioMinWithdrawalIdr?: number
   busy: boolean
   go: (path: string) => void
   logout: () => void
@@ -109,6 +111,8 @@ export function DashboardPage(props: Props) {
               purchases={props.purchases}
               timezone={props.timezone}
               studioName={props.studioName}
+              healthRetentionDays={props.studioHealthRetentionDays}
+              minWithdrawalIdr={props.studioMinWithdrawalIdr}
               busy={props.busy}
               go={go}
               paymentAction={props.paymentAction}

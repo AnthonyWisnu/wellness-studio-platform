@@ -15,5 +15,8 @@ REVOKE UPDATE, DELETE, TRUNCATE ON TABLE payment_webhook_logs FROM wellness_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE user_consents FROM wellness_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE wallet_entries FROM wellness_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE attendance_corrections FROM wellness_app;
+REVOKE DELETE, TRUNCATE ON TABLE studio_legal_settings FROM wellness_app;
+REVOKE DELETE, TRUNCATE ON TABLE legal_documents FROM wellness_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE legal_document_revisions FROM wellness_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE schema_migrations FROM wellness_app;
 GRANT SELECT ON TABLE schema_migrations TO wellness_app;

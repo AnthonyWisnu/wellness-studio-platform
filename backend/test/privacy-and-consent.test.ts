@@ -83,14 +83,29 @@ test('getHealthSnapshotRetentionDays default 90 hari, dapat diatur lewat env, da
 
   try {
     await new HealthService(fakeDb).cleanup();
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].sql.includes('DELETE FROM health_snapshots'), true);
-    assert.equal(calls[1].sql.includes('DELETE FROM health_profile_revisions'), true);
-    assert.deepEqual(calls[1].params, [90]);
+    assert.equal(calls.length, 3);
+    assert.equal(calls[0].sql.includes('health_snapshot_retention_days FROM studio_policy'), true);
+    assert.equal(calls[1].sql.includes('DELETE FROM health_snapshots'), true);
+    assert.equal(calls[2].sql.includes('DELETE FROM health_profile_revisions'), true);
+    assert.deepEqual(calls[2].params, [90]);
     // Pastikan tidak menyentuh tabel keuangan
     for (const c of calls) {
       assert.equal(/payment_transactions|wallet_entries|wallet_withdrawals/i.test(c.sql), false);
     }
+
+    // Jika studio_policy mengatur retensi dinamis (mis. 45 hari), cleanup memakai nilai studio_policy
+    const policyCalls: { sql: string; params?: unknown[] }[] = [];
+    const policyDb = {
+      query: async (sql: string, params?: unknown[]) => {
+        policyCalls.push({ sql, params });
+        if (sql.includes('health_snapshot_retention_days FROM studio_policy')) {
+          return { rows: [{ health_snapshot_retention_days: 45 }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+    } as unknown as Db;
+    await new HealthService(policyDb).cleanup();
+    assert.deepEqual(policyCalls[2].params, [45]);
   } finally {
     if (original === undefined) delete process.env.HEALTH_SNAPSHOT_RETENTION_DAYS;
     else process.env.HEALTH_SNAPSHOT_RETENTION_DAYS = original;

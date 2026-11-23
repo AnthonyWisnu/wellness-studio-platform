@@ -31,6 +31,7 @@ export function getDashboardNavigation(actor: Actor): DashboardGroup[] {
         label: 'Sistem & Integrasi',
         items: [
           { id: 'policy', label: 'Aturan Studio' },
+          { id: 'legal', label: 'Hukum & Privasi' },
           { id: 'content', label: 'Konten Publik' },
           { id: 'payment', label: 'Gerbang Midtrans' },
         ],

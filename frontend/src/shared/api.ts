@@ -202,3 +202,14 @@ export type {
   AdminWalletEntry,
   AdminWalletLedger,
 } from './types/finance'
+export type {
+  LegalDocumentKind,
+  LegalClause,
+  LegalSettingsRecord,
+  RenderedLegalDocument,
+  LegalVariableInfo,
+  LegalRevisionItem,
+  AdminLegalDocumentRecord,
+  AdminLegalState,
+  PublicLegalDocumentResponse,
+} from './types/legal'

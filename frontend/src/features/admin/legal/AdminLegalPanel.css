@@ -1,0 +1,231 @@
+.admin-legal-shell {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.admin-legal-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+}
+
+.admin-legal-banner.is-draft {
+  border-left: 4px solid #b45309;
+  background: #fffbeb;
+  color: #78350f;
+}
+
+.admin-legal-banner.is-approved {
+  border-left: 4px solid #15803d;
+  background: #f0fdf4;
+  color: #14532d;
+}
+
+.admin-legal-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+}
+
+.admin-legal-section-title {
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  font-size: 15px;
+  color: var(--color-ink);
+}
+
+.admin-legal-doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+}
+
+.admin-legal-doc-meta-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.admin-legal-doc-meta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-legal-doc-meta-actions .button {
+  min-height: 44px;
+}
+
+.admin-legal-vars-box {
+  padding: 14px 18px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  display: grid;
+  gap: 10px;
+}
+
+.admin-legal-vars-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-legal-vars-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-legal-var-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 7px 10px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.admin-legal-var-chip:hover {
+  border-color: #0f172a;
+  background: #f8fafc;
+}
+
+.admin-legal-var-chip code {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+
+.admin-legal-var-chip span {
+  font-size: 11px;
+  color: #475569;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-legal-clause-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+}
+
+.admin-legal-clause-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-legal-clause-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-legal-clause-controls .button {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+.admin-legal-basis-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.admin-legal-basis-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-legal-basis-row .button {
+  min-height: 44px;
+  flex: 0 0 auto;
+}
+
+.admin-legal-submit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+
+.admin-legal-submit-bar .button {
+  min-height: 44px;
+}
+
+.admin-legal-revisions-wrap {
+  overflow-x: auto;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+}
+
+.admin-legal-revisions-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 560px;
+  text-align: left;
+}
+
+.admin-legal-revisions-table th {
+  padding: 10px 14px;
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+}
+
+.admin-legal-revisions-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+  vertical-align: top;
+}
+
+@media (max-width: 640px) {
+  .admin-legal-basis-row {
+    flex-direction: column;
+  }
+  .admin-legal-submit-bar > * {
+    width: 100%;
+  }
+}

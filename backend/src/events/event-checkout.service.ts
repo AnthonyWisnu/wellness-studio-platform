@@ -36,10 +36,11 @@ export class EventCheckoutService {
     const key = normalizeIdempotencyKey(rawKey);
     await this.payments.expirePendingEvents(customerId);
     const id = await this.db.transaction(async (client) => {
-      const event = await client.query<{ id: string; timezone: string; prefix: string }>(
-        `SELECT e.id, s.timezone, COALESCE(s.booking_code_prefix, 'WEL') AS prefix
+      const event = await client.query<{ id: string; timezone: string; prefix: string; seat_hold_minutes: number | null }>(
+        `SELECT e.id, s.timezone, COALESCE(s.booking_code_prefix, 'WEL') AS prefix, p.seat_hold_minutes
          FROM community_events e
          CROSS JOIN studio s
+         LEFT JOIN studio_policy p ON p.studio_id = s.id
          WHERE e.slug = $1 AND e.status = 'published' AND ${notDeletedSql('e')} AND s.id = 1
          FOR SHARE OF e`,
         [slug],
@@ -100,6 +101,11 @@ export class EventCheckoutService {
       if (seats.rows[0].count >= activity.capacity) {
         throw new ConflictException('Kegiatan sudah penuh');
       }
+      const configuredHold = Number(event.rows[0].seat_hold_minutes ?? EVENT_CHECKOUT_MINUTES);
+      const holdMinutes =
+        Number.isInteger(configuredHold) && configuredHold >= 1 && configuredHold <= 60
+          ? configuredHold
+          : EVENT_CHECKOUT_MINUTES;
       const registration = await client.query<{ id: string }>(
         `INSERT INTO event_registrations
          (event_id, activity_id, customer_id, guest_name, guest_email, ticket_code, status, price_idr, hold_expires_at, idempotency_key)
@@ -113,7 +119,7 @@ export class EventCheckoutService {
           customer.rows[0].full_name,
           customer.rows[0].email,
           activity.price_idr,
-          EVENT_CHECKOUT_MINUTES,
+          holdMinutes,
           key,
           event.rows[0].prefix,
         ],

@@ -2,7 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { PoolClient } from 'pg';
 import { Db } from '../../shared/db';
 import { AuditService } from '../../shared/audit.service';
-import { getHealthSnapshotRetentionDays } from '../../config/app-config';
+import { readPolicyHealthRetentionDays } from '../../shared/studio-settings.service';
 import { checkInAtLobby } from '../lobby-check-in';
 import { decryptHealth } from '../../health/health-crypto';
 import { AuthRequest } from '../../shared/security';
@@ -82,7 +82,7 @@ export class AttendanceService {
         `SELECT id FROM app_users WHERE id IN (SELECT customer_id FROM bookings WHERE session_id=$1 AND status='confirmed') ORDER BY id FOR UPDATE`,
         [sessionId],
       );
-      const retentionDays = getHealthSnapshotRetentionDays();
+      const retentionDays = await readPolicyHealthRetentionDays(client);
       // Jendela baca catatan kesehatan: 60 menit sebelum kelas dimulai hingga kelas berakhir.
       await client.query(
         `INSERT INTO health_snapshots (booking_id,customer_id,note,delete_after)

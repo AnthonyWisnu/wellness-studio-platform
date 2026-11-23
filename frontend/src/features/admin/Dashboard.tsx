@@ -56,6 +56,9 @@ const EventsManagement = lazy(() =>
 const AdminFinancePanel = lazy(() =>
   import('./Finance').then((m) => ({ default: m.AdminFinancePanel })),
 )
+const AdminLegalPanel = lazy(() =>
+  import('./legal/AdminLegalPanel').then((m) => ({ default: m.AdminLegalPanel })),
+)
 
 type Props = {
   actor?: Actor
@@ -165,7 +168,24 @@ export function AdminDashboard({
     if (!policy) return
     setBusy(true)
     try {
-      setPolicy(await api<Policy>('/admin/policies', { method: 'PATCH', body: policy }))
+      const saved = await api<Policy>('/admin/policies', { method: 'PATCH', body: policy })
+      setPolicy(saved)
+      setStudio((current) =>
+        current
+          ? {
+              ...current,
+              guestScheduleDays: saved.guestScheduleDays,
+              memberScheduleDays: saved.memberScheduleDays,
+              bookingCutoffMinutes: saved.bookingCutoffMinutes,
+              cancellationCutoffMinutes: saved.cancellationCutoffMinutes,
+              seatHoldMinutes: saved.seatHoldMinutes,
+              monthlyClassQuota: saved.monthlyClassQuota,
+              lockerEnabled: saved.lockerEnabled,
+              healthRetentionDays: saved.healthRetentionDays ?? current.healthRetentionDays,
+              minWithdrawalIdr: saved.minWithdrawalIdr ?? current.minWithdrawalIdr,
+            }
+          : current,
+      )
       await loadSessions()
       show('Aturan studio tersimpan di backend.')
     } catch (error) {
@@ -281,6 +301,9 @@ export function AdminDashboard({
         {adminTab === 'finance' && <AdminFinancePanel actor={actor} timezone={timezone} show={show} />}
         {adminTab === 'events' && <EventsManagement timezone={timezone} show={show} />}
         {adminTab === 'lockers' && <AdminLockersPanel show={show} />}
+        {adminTab === 'legal' && actor?.role === 'superadmin' && (
+          <AdminLegalPanel timezone={timezone} show={show} />
+        )}
         {adminTab === 'content' && (
           <SiteEditor
             show={show}

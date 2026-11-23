@@ -7,6 +7,7 @@ export type AdminTab =
   | 'accounts'
   | 'attendance'
   | 'policy'
+  | 'legal'
   | 'payment'
   | 'lockers'
   | 'content'

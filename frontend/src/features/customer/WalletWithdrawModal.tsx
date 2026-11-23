@@ -10,18 +10,27 @@ import { WITHDRAWAL_BANKS, WITHDRAWAL_EWALLETS } from './withdrawal-providers'
 type Props = {
   open: boolean
   balance: number
+  minWithdrawalIdr?: number
   payoutAvailable?: boolean
   onClose: () => void
   onSuccess: () => void
   show: (text: string) => void
 }
 
-export function WalletWithdrawModal({ open, balance, payoutAvailable = true, onClose, onSuccess, show }: Props) {
+export function WalletWithdrawModal({
+  open,
+  balance,
+  minWithdrawalIdr = 10000,
+  payoutAvailable = true,
+  onClose,
+  onSuccess,
+  show,
+}: Props) {
   const [destinationType, setDestinationType] = useState<'bank' | 'ewallet'>('bank')
   const [providerCode, setProviderCode] = useState('BCA')
   const [accountNumber, setAccountNumber] = useState('')
   const [accountName, setAccountName] = useState('')
-  const [amountIdr, setAmountIdr] = useState<number>(Math.min(balance, 50000))
+  const [amountIdr, setAmountIdr] = useState<number>(Math.min(balance, Math.max(minWithdrawalIdr, 50000)))
   const [busy, setBusy] = useState(false)
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID())
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -32,11 +41,12 @@ export function WalletWithdrawModal({ open, balance, payoutAvailable = true, onC
       idempotencyKeyRef.current = crypto.randomUUID()
       setAmountIdr((current) => {
         const cap = Math.min(balance, 100000000)
-        if (!current || current > cap) return Math.min(cap, 50000)
+        if (!current || current > cap) return Math.min(cap, Math.max(minWithdrawalIdr, 50000))
+        if (current < minWithdrawalIdr && cap >= minWithdrawalIdr) return minWithdrawalIdr
         return current
       })
     }
-  }, [open, balance])
+  }, [open, balance, minWithdrawalIdr])
 
   useEffect(() => {
     if (open) idempotencyKeyRef.current = crypto.randomUUID()
@@ -47,7 +57,9 @@ export function WalletWithdrawModal({ open, balance, payoutAvailable = true, onC
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!payoutAvailable) return show('Layanan data pencairan sementara belum tersedia. Hubungi pengelola studio.')
-    if (!Number.isInteger(amountIdr) || amountIdr < 10000) return show('Nominal penarikan minimal Rp 10.000 berupa angka bulat.')
+    if (!Number.isInteger(amountIdr) || amountIdr < minWithdrawalIdr) {
+      return show(`Nominal penarikan minimal ${money(minWithdrawalIdr)} berupa angka bulat.`)
+    }
     if (amountIdr > 100000000) return show('Nominal penarikan maksimal Rp 100.000.000 per pengajuan.')
     if (amountIdr > balance) return show('Nominal melebihi saldo dompet Anda.')
     setBusy(true)
@@ -188,14 +200,14 @@ export function WalletWithdrawModal({ open, balance, payoutAvailable = true, onC
             <input
               type="number"
               required
-              min={10000}
+              min={minWithdrawalIdr}
               max={Math.min(balance, 100000000)}
               step={1}
               value={amountIdr || ''}
               onChange={(e) => setAmountIdr(Number(e.target.value))}
             />
             <small style={{ color: 'var(--color-muted)', fontSize: '11px', marginTop: '4px', display: 'block' }}>
-              Masukkan angka bulat mulai Rp 10.000 hingga batas saldo tersedia (maksimal Rp 100.000.000).
+              Masukkan angka bulat mulai {money(minWithdrawalIdr)} hingga batas saldo tersedia (maksimal Rp100.000.000).
             </small>
           </label>
 
@@ -211,7 +223,7 @@ export function WalletWithdrawModal({ open, balance, payoutAvailable = true, onC
           >
             <p style={{ margin: '0 0 4px', fontWeight: 600, color: '#334155' }}>Syarat & Ketentuan Penarikan:</p>
             <ul style={{ margin: 0, paddingLeft: '16px', lineHeight: 1.5 }}>
-              <li>Minimal penarikan Rp 10.000.</li>
+              <li>Minimal penarikan {money(minWithdrawalIdr)}.</li>
               <li>Pengajuan diverifikasi oleh tim keuangan studio dan diproses sesuai jadwal transfer operasional.</li>
               <li>Saldo dompet akan ditahan sementara hingga transfer diverifikasi.</li>
             </ul>
@@ -224,7 +236,7 @@ export function WalletWithdrawModal({ open, balance, payoutAvailable = true, onC
             <button
               type="submit"
               className="button button-primary"
-              disabled={busy || balance < 10000 || !payoutAvailable}
+              disabled={busy || balance < minWithdrawalIdr || !payoutAvailable}
               style={{ flex: '1 1 160px', whiteSpace: 'normal' }}
             >
               <ArrowUpRight size={15} /> Ajukan Penarikan
