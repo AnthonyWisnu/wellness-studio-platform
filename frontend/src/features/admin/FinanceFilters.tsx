@@ -104,7 +104,11 @@ export function FinanceFilters({
         </div>
       )}
 
-      <div className={`admin-finance-filter-grid${tab === 'wallets' ? ' is-compact' : ''}`}>
+      <div
+        className={`admin-finance-filter-grid${
+          tab === 'wallets' ? ' is-compact' : tab === 'bookings' ? ' is-four' : ''
+        }`}
+      >
         <label>
           Cari {tab === 'payments' ? 'pelanggan, email, atau order ID' : tab === 'bookings' ? 'pelanggan, email, atau order ID' : 'nama atau email pelanggan'}
           <input

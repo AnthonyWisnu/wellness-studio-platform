@@ -57,23 +57,25 @@ export function AdminRulesPanel({
         onSave={(event) => void state.save(event)}
       />
 
-      <div className="admin-entity-grid">
+      <div className="admin-rule-grid">
         {state.filteredRows.map((row) => (
-          <article className="panel admin-record" key={row.id}>
-            <div>
+          <article className="panel admin-rule-card" key={row.id}>
+            <div className="admin-rule-card-body">
               <div className="saas-split-badge">
                 <span className="saas-split-segment seg-ink">{weekdays[row.iso_weekday - 1]}</span>
                 <span className="saas-split-segment seg-blue">{String(row.local_start_time).slice(0, 5)}</span>
               </div>
               <h3>{row.title}</h3>
-              <p>
+              <p className="admin-rule-card-meta">
                 {row.coach_name} · {formatDate(row.starts_on.slice(0, 10))} s/d {formatDate(row.ends_on.slice(0, 10))}
               </p>
-              <p>
-                {row.capacity} kursi · {money(row.price_idr)}
-              </p>
+              <div className="admin-rule-card-specs">
+                <span>{row.capacity} kursi</span>
+                <span aria-hidden="true">·</span>
+                <span>{money(row.price_idr)}</span>
+              </div>
             </div>
-            <div className="admin-record-actions admin-record-actions-vertical">
+            <div className="admin-rule-card-footer">
               <button type="button" className="button button-outline" disabled={state.busy} onClick={() => state.openEdit(row)}>
                 <Pencil size={14} aria-hidden="true" /> Ubah
               </button>
@@ -84,8 +86,8 @@ export function AdminRulesPanel({
           </article>
         ))}
         {!state.filteredRows.length && (
-          <div className="panel">
-            <p>
+          <div className="panel" style={{ gridColumn: '1 / -1' }}>
+            <p style={{ margin: 0, color: 'var(--color-muted)' }}>
               {state.selectedDay === 0
                 ? 'Belum ada aturan jadwal berulang.'
                 : `Belum ada aturan jadwal berulang untuk hari ${weekdays[state.selectedDay - 1]}.`}

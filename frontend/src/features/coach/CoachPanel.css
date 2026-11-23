@@ -38,6 +38,10 @@
   min-height: 44px;
 }
 
+.panel.coach-next-hero,
+.panel.coach-event-highlight,
+.panel.coach-detail-hero,
+.panel.coach-roster-panel,
 .coach-next-hero,
 .coach-event-highlight,
 .coach-detail-hero,
@@ -170,8 +174,9 @@
   gap: 12px;
 }
 
+.panel.coach-kpi-card,
 .coach-kpi-card {
-  padding: 16px;
+  padding: 18px;
   display: grid;
   gap: 4px;
 }
@@ -746,6 +751,10 @@
 }
 
 @media (min-width: 720px) {
+  .panel.coach-next-hero,
+  .panel.coach-event-highlight,
+  .panel.coach-detail-hero,
+  .panel.coach-roster-panel,
   .coach-next-hero,
   .coach-event-highlight,
   .coach-detail-hero,

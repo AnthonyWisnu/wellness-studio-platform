@@ -89,9 +89,9 @@ export function CustomerMembershipSection({
             Lihat paket <ArrowRight size={15} />
           </button>
         </div>
-        <div className="live-booking-list">
-          {purchases.length ? (
-            purchases.map((purchase) => (
+        {purchases.length ? (
+          <div className="live-booking-list">
+            {purchases.map((purchase) => (
               <article className="panel live-booking" key={purchase.id}>
                 <div>
                   <span className="eyebrow">
@@ -140,13 +140,15 @@ export function CustomerMembershipSection({
                   </div>
                 )}
               </article>
-            ))
-          ) : (
-            <div className="panel">
-              <p>Belum ada paket. Lihat pilihan membership untuk mulai berlangganan.</p>
-            </div>
-          )}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="panel">
+            <p style={{ margin: 0, color: 'var(--color-muted)' }}>
+              Belum ada paket. Lihat pilihan membership untuk mulai berlangganan.
+            </p>
+          </div>
+        )}
       </section>
     </>
   )

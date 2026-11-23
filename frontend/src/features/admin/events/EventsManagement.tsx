@@ -158,13 +158,13 @@ export function EventsManagement({ timezone, show }: Props) {
       {loading ? (
         <AdminStateBox variant="loading" message="Memuat daftar event komunitas..." />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '16px' }}>
+        <div className="admin-events-grid">
           {events.map((evt) => {
             const isArchived = Boolean(evt.deletedAt)
             return (
-              <div key={evt.id} className="panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '18px' }}>
+              <div key={evt.id} className="panel admin-event-card">
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
+                  <div className="admin-event-card-top">
                     {isArchived ? (
                       <span className="admin-archive-badge">Diarsipkan</span>
                     ) : (
@@ -188,28 +188,28 @@ export function EventsManagement({ timezone, show }: Props) {
                               : 'Draf'}
                       </span>
                     )}
-                    <span style={{ fontSize: '12px', color: 'var(--color-muted)', fontWeight: 700 }}>
+                    <span className="admin-event-card-date">
                       {formatDate(evt.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}
                     </span>
                   </div>
-                  <h3 style={{ margin: '6px 0', fontSize: '1.15rem' }}>{evt.title}</h3>
-                  <p style={{ margin: '0 0 10px', fontSize: '0.85rem', color: 'var(--color-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <MapPin size={14} style={{ color: 'var(--color-primary)' }} aria-hidden="true" /> {evt.locationName}
+                  <h3 className="admin-event-card-title">{evt.title}</h3>
+                  <p className="admin-event-card-loc">
+                    <MapPin size={14} style={{ color: 'var(--color-primary)', flexShrink: 0 }} aria-hidden="true" /> {evt.locationName}
                   </p>
-                  <div style={{ display: 'flex', gap: '12px', fontSize: '12px', color: 'var(--color-muted)', marginBottom: '14px' }}>
+                  <div className="admin-event-card-stats">
                     <span><strong>{evt.activityCount || 1}</strong> Sesi Kelas</span>
-                    <span>·</span>
+                    <span aria-hidden="true">·</span>
                     <span><strong>{evt.totalRegistered || 0}</strong> Peserta Terdaftar</span>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px', borderTop: '1px solid var(--color-border)', paddingTop: '12px', flexWrap: 'wrap' }}>
+                <div className="admin-event-card-actions">
                   {isArchived ? (
                     <>
                       <button
                         type="button"
                         className="button button-outline"
-                        style={{ flex: 1, minHeight: '44px' }}
+                        style={{ flex: 1 }}
                         onClick={() => setRosterEvent(evt)}
                       >
                         <Users size={15} aria-hidden="true" /> Riwayat Roster
@@ -217,7 +217,7 @@ export function EventsManagement({ timezone, show }: Props) {
                       <button
                         type="button"
                         className="button button-primary"
-                        style={{ flex: 1, minHeight: '44px' }}
+                        style={{ flex: 1 }}
                         disabled={busyId === evt.id}
                         onClick={() => void handleRestore(evt)}
                       >
@@ -228,8 +228,7 @@ export function EventsManagement({ timezone, show }: Props) {
                     <>
                       <button
                         type="button"
-                        className="button button-teal"
-                        style={{ flex: '1 1 120px', minHeight: '44px', fontSize: '13px' }}
+                        className="button button-teal admin-event-flyer-btn"
                         onClick={() => void openFlyer(evt)}
                       >
                         <QrCode size={15} aria-hidden="true" /> Brosur & QR
@@ -237,17 +236,15 @@ export function EventsManagement({ timezone, show }: Props) {
                       <button
                         type="button"
                         className="button button-outline"
-                        style={{ minHeight: '44px', fontSize: '13px' }}
                         onClick={() => setRosterEvent(evt)}
                       >
                         <Users size={15} aria-hidden="true" /> Roster
                       </button>
                       <button
                         type="button"
-                        className="button button-outline"
+                        className="button button-outline admin-class-icon-btn"
                         aria-label={`Ubah event ${evt.title}`}
                         title="Ubah event"
-                        style={{ minWidth: '44px', minHeight: '44px', padding: '0 10px' }}
                         disabled={busyId === evt.id}
                         onClick={() => void openEdit(evt)}
                       >
@@ -255,10 +252,9 @@ export function EventsManagement({ timezone, show }: Props) {
                       </button>
                       <button
                         type="button"
-                        className="button button-outline admin-event-delete-btn"
+                        className="button button-outline admin-class-icon-btn admin-event-delete-btn"
                         aria-label={`Arsipkan event ${evt.title}`}
                         title="Arsipkan event"
-                        style={{ minWidth: '44px', minHeight: '44px', padding: '0 10px' }}
                         disabled={busyId === evt.id}
                         onClick={() => void handleArchive(evt)}
                       >

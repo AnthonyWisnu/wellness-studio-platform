@@ -156,6 +156,10 @@
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
+  width: auto;
+  min-width: 112px;
+}
+.admin-session-actions-col .admin-record-actions-vertical {
   width: 100%;
 }
 .admin-record-actions-vertical .button {
@@ -298,6 +302,7 @@
   white-space: nowrap;
   padding-bottom: 12px;
 }
+.panel.admin-account-table-wrap,
 .admin-account-table-wrap {
   padding: 0;
   overflow-x: auto;
@@ -460,6 +465,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 18px;
+}
+.admin-record > div:first-child {
+  flex: 1;
+  min-width: 0;
 }
 .admin-record h3 {
   margin: 8px 0;
@@ -1187,17 +1196,18 @@
 /* Locker Matrix Grid */
 .admin-locker-matrix-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr));
   gap: 16px;
   align-items: stretch;
 }
 
+.panel.admin-locker-box,
 .admin-locker-box {
   background: #ffffff;
   border: 1px solid var(--color-border);
   border-top: 3px solid var(--color-border-strong);
   border-radius: 0;
-  padding: 18px 20px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -1430,6 +1440,13 @@
 .admin-locker-action-btn.primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
+}
+
+.admin-locker-action-btn.primary:disabled {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+  opacity: 1;
 }
 
 .admin-locker-action-btn.danger {
@@ -2817,10 +2834,16 @@ input.permission-checkbox {
    ========================================================================== */
 .admin-locker-box-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+}
+
+.admin-locker-box-top .saas-split-segment {
+  padding: 4px 8px;
+  font-size: 11px;
 }
 
 .admin-locker-card-tools {
@@ -2962,4 +2985,204 @@ input.permission-checkbox {
 .admin-event-delete-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Recurring Rules, Packages & Community Events Card Grids
+   ========================================================================== */
+.admin-rule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.panel.admin-rule-card {
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.admin-rule-card-body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-rule-card-body h3 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.admin-rule-card-meta {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.admin-rule-card-specs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.admin-rule-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.admin-rule-card-footer .button {
+  min-height: 44px;
+  flex: 1;
+}
+
+.admin-package-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.panel.admin-package-card {
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-primary);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-package-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-package-card h3 {
+  margin: 10px 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.admin-package-card-price {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-package-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.admin-package-card-footer .button:first-child {
+  flex: 1;
+  min-height: 44px;
+}
+
+.admin-events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.panel.admin-event-card {
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.admin-event-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.admin-event-card-date {
+  font-size: 12px;
+  color: var(--color-muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-event-card-title {
+  margin: 6px 0 8px;
+  font-size: 1.15rem;
+  color: var(--color-ink);
+}
+
+.admin-event-card-loc {
+  margin: 0 0 10px;
+  font-size: 0.88rem;
+  color: var(--color-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-event-card-stats {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--color-muted);
+}
+
+.admin-event-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+
+.admin-event-card-actions .button {
+  min-height: 44px;
+}
+
+.admin-event-flyer-btn {
+  flex: 1 1 130px;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .admin-events-grid {
+    grid-template-columns: 1fr;
+  }
 }

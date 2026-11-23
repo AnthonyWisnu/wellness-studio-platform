@@ -211,17 +211,23 @@ export function AdminPackagesPanel({
       {loading ? (
         <AdminStateBox variant="loading" message="Memuat daftar paket member..." />
       ) : (
-        <div className="admin-entity-grid">
+        <div className="admin-package-grid">
           {rows.map((row) => (
-            <article className="panel admin-record" key={row.id}>
+            <article className="panel admin-package-card" key={row.id}>
               <div>
-                <span className="eyebrow">
-                  {row.deleted_at ? 'DIARSIPKAN' : row.active ? 'AKTIF' : 'DISEMBUNYIKAN'}
-                </span>
-                <h3>{row.duration_months} bulan</h3>
-                <p>{money(row.price_idr)}</p>
+                <div className="admin-package-card-head">
+                  {row.deleted_at ? (
+                    <span className="admin-archive-badge">Diarsipkan</span>
+                  ) : row.active ? (
+                    <span className="tag tag-green">Aktif</span>
+                  ) : (
+                    <span className="tag tag-gold">Disembunyikan</span>
+                  )}
+                </div>
+                <h3>{row.duration_months} Bulan</h3>
+                <p className="admin-package-card-price">{money(row.price_idr)}</p>
               </div>
-              <div className="admin-package-actions">
+              <div className="admin-package-card-footer">
                 {row.deleted_at ? (
                   <button
                     type="button"

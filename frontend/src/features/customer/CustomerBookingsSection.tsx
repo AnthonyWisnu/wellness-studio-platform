@@ -34,9 +34,9 @@ export function CustomerBookingsSection({
           Pesan Kelas <ArrowRight size={15} />
         </button>
       </div>
-      <div className="live-booking-list">
-        {visible.length ? (
-          visible.map((row) => {
+      {visible.length ? (
+        <div className="live-booking-list">
+          {visible.map((row) => {
             const isFinished =
               (row.endsAt
                 ? new Date(row.endsAt).getTime() <= nowMs
@@ -111,13 +111,13 @@ export function CustomerBookingsSection({
                 </div>
               </article>
             )
-          })
-        ) : (
-          <div className="panel">
-            <p>Belum ada booking. Pilih kelas dari jadwal studio.</p>
-          </div>
-        )}
-      </div>
+          })}
+        </div>
+      ) : (
+        <div className="panel">
+          <p style={{ margin: 0, color: 'var(--color-muted)' }}>Belum ada booking. Pilih kelas dari jadwal studio.</p>
+        </div>
+      )}
       {overview && bookings.length > 3 && (
         <button className="button button-text" onClick={() => go('/dashboard/bookings')}>
           Lihat Semua Booking <ArrowRight size={15} />
