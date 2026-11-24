@@ -1,4 +1,4 @@
-import type { MouseEvent, RefObject } from 'react'
+import { useEffect, useState, type MouseEvent, type RefObject } from 'react'
 import { ArrowLeft, LogOut, X } from 'lucide-react'
 import type { Actor } from '../../shared/api'
 import { StudioPicture } from '../../shared/components/StudioPicture'
@@ -40,6 +40,12 @@ export function DashboardSidebar({
   onNavigate,
   onLogout,
 }: Props) {
+  const [avatarFailed, setAvatarFailed] = useState(false)
+
+  useEffect(() => {
+    setAvatarFailed(false)
+  }, [actor.avatarUrl])
+
   return (
     <aside ref={sidebarRef} className={`dashboard-sidebar${menuOpen ? ' is-open' : ''}`}>
       <div className="dashboard-brand">
@@ -94,7 +100,11 @@ export function DashboardSidebar({
         </a>
         <div className="dashboard-account">
           <span className="dashboard-avatar" aria-hidden="true">
-            {actor.fullName.charAt(0).toUpperCase()}
+            {actor.avatarUrl && !avatarFailed ? (
+              <img src={actor.avatarUrl} alt="" onError={() => setAvatarFailed(true)} />
+            ) : (
+              actor.fullName.charAt(0).toUpperCase()
+            )}
           </span>
           <span className="dashboard-account-text">
             <strong>{actor.fullName}</strong>

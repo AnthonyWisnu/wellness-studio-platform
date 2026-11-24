@@ -12,7 +12,7 @@ function randomPassword() {
 export type StaffDraft = {
   fullName: string
   email: string
-  role: 'coach' | 'admin' | 'superadmin'
+  role: 'coach' | 'admin'
   permissions: string[]
 }
 

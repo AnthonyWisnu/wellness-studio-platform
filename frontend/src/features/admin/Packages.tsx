@@ -4,6 +4,7 @@ import { api, type Actor, type AdminPackageOption } from '../../shared/api'
 import { AdminPageHeader } from '../../shared/components/AdminPageHeader'
 import { AdminStateBox } from '../../shared/components/AdminStateBox'
 import { AdminTabBar, type AdminTabItem } from '../../shared/components/AdminTabBar'
+import { CurrencyInput } from '../../shared/components/CurrencyInput'
 import { useConfirm } from '../../shared/confirm-context'
 import { money } from '../../shared/format'
 import { AdminDialog } from './AdminDialog'
@@ -168,13 +169,11 @@ export function AdminPackagesPanel({
           </label>
           <label>
             Harga paket (Rp)
-            <input
-              type="number"
+            <CurrencyInput
               min={0}
-              step={1}
               required
               value={priceIdr}
-              onChange={(event) => setPriceIdr(Number(event.target.value))}
+              onChange={setPriceIdr}
             />
           </label>
           {editing && (

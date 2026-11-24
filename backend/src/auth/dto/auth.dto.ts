@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Equals, IsArray, IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { Equals, IsArray, IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length } from 'class-validator';
 import { SearchPageFilter } from '../../shared/dto/pagination.dto';
 import { IsNotOnlyWhitespace, TrimString } from '../../shared/validators/input-helpers';
 import { ALLOWED_STAFF_PERMISSIONS } from './staff-permissions.dto';
@@ -131,10 +131,10 @@ export class StaffDto {
   @IsNotOnlyWhitespace({ message: 'Kata sandi sementara tidak boleh hanya berisi spasi' })
   password!: string;
 
-  @ApiProperty({ enum: ['coach', 'admin', 'finance', 'superadmin'] })
+  @ApiProperty({ enum: ['coach', 'admin', 'finance'] })
   @IsString()
-  @MaxLength(20)
-  role!: 'coach' | 'admin' | 'finance' | 'superadmin';
+  @IsIn(['coach', 'admin', 'finance'], { message: 'Peran staf hanya mendukung Pelatih atau Staf Admin' })
+  role!: 'coach' | 'admin' | 'finance';
 
   @ApiPropertyOptional({ type: [String], enum: ALLOWED_STAFF_PERMISSIONS, isArray: true })
   @IsOptional()

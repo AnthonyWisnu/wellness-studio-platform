@@ -132,4 +132,22 @@ test('AccountFilter menerima filter permission sah serta menolak kunci tak diken
   assert.ok(selectCall);
   assert.equal(selectCall.params[1], 'admin');
   assert.equal(selectCall.params[2], 'finance_reports');
+
+  const superDto = plainToInstance(StaffDto, {
+    email: 'super2@wellness.example.test',
+    fullName: 'Superadmin Kedua',
+    password: 'SandiPanjangMinimal12!',
+    role: 'superadmin',
+  });
+  assert.equal((await validate(superDto)).length > 0, true);
+
+  await assert.rejects(
+    () =>
+      new AdminAccountService(fakeDb).createStaff(
+        { id: 'super-1', email: 'super@studio.test', full_name: 'Owner', role: 'superadmin', password_change_required: false },
+        superDto,
+        { headers: {}, ip: '127.0.0.1' } as never,
+      ),
+    ForbiddenException,
+  );
 });

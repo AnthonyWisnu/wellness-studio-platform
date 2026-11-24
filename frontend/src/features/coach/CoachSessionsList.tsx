@@ -1,14 +1,68 @@
-import { Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import type { CoachSession } from '../../shared/api'
 import type { CoachFilterTab } from './types'
 import { CoachSessionCard } from './CoachSessionCard'
+
+const GROUPED_UPCOMING_PAGE_SIZE = 6
+const FLAT_LIST_PAGE_SIZE = 9
+
+function CoachPager({
+  page,
+  totalPages,
+  totalItems,
+  pageSize,
+  noun,
+  onPageChange,
+}: {
+  page: number
+  totalPages: number
+  totalItems: number
+  pageSize: number
+  noun: string
+  onPageChange: (nextPage: number) => void
+}) {
+  if (totalPages <= 1) return null
+  const start = (page - 1) * pageSize + 1
+  const end = Math.min(totalItems, page * pageSize)
+
+  return (
+    <nav className="coach-pagination" aria-label={`Navigasi halaman ${noun}`}>
+      <span className="coach-pagination-meta">
+        Menampilkan <strong>{start}-{end}</strong> dari <strong>{totalItems}</strong> {noun}
+      </span>
+      <div className="coach-pagination-actions">
+        <button
+          type="button"
+          className="button button-outline"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        >
+          <ChevronLeft size={16} aria-hidden="true" />
+          <span>Sebelumnya</span>
+        </button>
+        <span className="coach-pagination-page">
+          Halaman {page} / {totalPages}
+        </span>
+        <button
+          type="button"
+          className="button button-outline"
+          disabled={page >= totalPages}
+          onClick={() => onPageChange(page + 1)}
+        >
+          <span>Berikutnya</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+    </nav>
+  )
+}
 
 type Props = {
   sessions: CoachSession[]
   filteredSessions: CoachSession[]
   todaySessions: CoachSession[]
   nextSessions: CoachSession[]
-  historySessions: CoachSession[]
   loading: boolean
   filterTab: CoachFilterTab
   date: string
@@ -29,7 +83,6 @@ export function CoachSessionsList({
   filteredSessions,
   todaySessions,
   nextSessions,
-  historySessions,
   loading,
   filterTab,
   date,
@@ -44,10 +97,43 @@ export function CoachSessionsList({
   onChangeSearch,
   onOpenSession,
 }: Props) {
-  const showGrouped = !date && (filterTab === 'upcoming' || filterTab === 'all')
+  const listTopRef = useRef<HTMLDivElement>(null)
+  const [page, setPage] = useState(1)
+  const showGrouped = !date && filterTab === 'upcoming'
+
+  useEffect(() => {
+    setPage(1)
+  }, [filterTab, date, searchQuery])
+
+  const nextTotalPages = Math.max(1, Math.ceil(nextSessions.length / GROUPED_UPCOMING_PAGE_SIZE))
+  const safeNextPage = Math.min(page, nextTotalPages)
+  const pagedNextSessions = useMemo(
+    () =>
+      nextSessions.slice(
+        (safeNextPage - 1) * GROUPED_UPCOMING_PAGE_SIZE,
+        safeNextPage * GROUPED_UPCOMING_PAGE_SIZE,
+      ),
+    [nextSessions, safeNextPage],
+  )
+
+  const listTotalPages = Math.max(1, Math.ceil(filteredSessions.length / FLAT_LIST_PAGE_SIZE))
+  const safeListPage = Math.min(page, listTotalPages)
+  const pagedFlatSessions = useMemo(
+    () =>
+      filteredSessions.slice(
+        (safeListPage - 1) * FLAT_LIST_PAGE_SIZE,
+        safeListPage * FLAT_LIST_PAGE_SIZE,
+      ),
+    [filteredSessions, safeListPage],
+  )
+
+  function handlePageChange(nextPage: number) {
+    setPage(nextPage)
+    listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
-    <div className="coach-list-stack">
+    <div className="coach-list-stack" ref={listTopRef}>
       <div className="coach-section-head">
         <div>
           <h2>Jadwal Mengajar & Presensi</h2>
@@ -171,7 +257,7 @@ export function CoachSessionsList({
             <section className="coach-group-block">
               <h3 className="coach-group-title">Sesi Berikutnya ({nextSessions.length})</h3>
               <div className="coach-card-grid">
-                {nextSessions.map((session) => (
+                {pagedNextSessions.map((session) => (
                   <CoachSessionCard
                     key={session.id}
                     session={session}
@@ -181,38 +267,40 @@ export function CoachSessionsList({
                   />
                 ))}
               </div>
-            </section>
-          )}
-          {filterTab === 'all' && historySessions.length > 0 && (
-            <section className="coach-group-block">
-              <h3 className="coach-group-title">Riwayat Sesi ({historySessions.length})</h3>
-              <div className="coach-card-grid">
-                {historySessions.map((session) => (
-                  <CoachSessionCard
-                    key={session.id}
-                    session={session}
-                    todayStr={todayStr}
-                    timezone={timezone}
-                    onOpen={onOpenSession}
-                  />
-                ))}
-              </div>
+              <CoachPager
+                page={safeNextPage}
+                totalPages={nextTotalPages}
+                totalItems={nextSessions.length}
+                pageSize={GROUPED_UPCOMING_PAGE_SIZE}
+                noun="sesi berikutnya"
+                onPageChange={handlePageChange}
+              />
             </section>
           )}
         </div>
       ) : (
-        <div className="coach-card-grid">
-          {filteredSessions.map((session) => (
-            <CoachSessionCard
-              key={session.id}
-              session={session}
-              todayStr={todayStr}
-              timezone={timezone}
-              featured={session.localDate === todayStr}
-              onOpen={onOpenSession}
-            />
-          ))}
-        </div>
+        <>
+          <div className="coach-card-grid">
+            {pagedFlatSessions.map((session) => (
+              <CoachSessionCard
+                key={session.id}
+                session={session}
+                todayStr={todayStr}
+                timezone={timezone}
+                featured={session.localDate === todayStr}
+                onOpen={onOpenSession}
+              />
+            ))}
+          </div>
+          <CoachPager
+            page={safeListPage}
+            totalPages={listTotalPages}
+            totalItems={filteredSessions.length}
+            pageSize={FLAT_LIST_PAGE_SIZE}
+            noun="sesi"
+            onPageChange={handlePageChange}
+          />
+        </>
       )}
     </div>
   )

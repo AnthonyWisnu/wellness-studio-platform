@@ -63,7 +63,7 @@ export class AdminAccountService {
   }
 
   async createStaff(admin: NonNullable<AuthRequest['actor']>, body: StaffDto, req: AuthRequest) {
-    const allowedRoles = admin.role === 'superadmin' ? ['admin', 'coach', 'finance', 'superadmin'] : ['coach'];
+    const allowedRoles = admin.role === 'superadmin' ? ['admin', 'coach', 'finance'] : ['coach'];
     if (!allowedRoles.includes(body.role)) {
       throw new ForbiddenException('Peran staf tidak diizinkan untuk level akun Anda');
     }

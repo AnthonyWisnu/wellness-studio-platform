@@ -40,7 +40,6 @@ export function CoachDashboard({
           filteredSessions={state.filteredSessions}
           todaySessions={state.grouped.todaySessions}
           nextSessions={state.grouped.nextSessions}
-          historySessions={state.grouped.historySessions}
           loading={state.loadingSessions}
           filterTab={state.filterTab}
           date={state.date}

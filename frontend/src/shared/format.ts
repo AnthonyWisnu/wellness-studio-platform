@@ -1,4 +1,7 @@
-export const money = (value: number) => `Rp${new Intl.NumberFormat('id-ID').format(value)}`
+export const formatThousand = (value: number) =>
+  new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.max(0, Math.trunc(value)))
+
+export const money = (value: number) => `Rp${formatThousand(value)}`
 
 export function formatDurationMinutes(minutes: number): string {
   const rounded = Math.max(0, Math.round(minutes))

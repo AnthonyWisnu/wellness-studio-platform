@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 import { Check } from 'lucide-react'
+import { CurrencyInput } from '../../../shared/components/CurrencyInput'
 import { AdminDialog } from '../AdminDialog'
 import { type ClassForm, levelLabel } from '../management-common'
 
@@ -85,13 +86,11 @@ export function ClassTypeDialog({ open, editing, form, setForm, busy, onClose, o
         </div>
         <label>
           Harga satuan bawaan (Rp)
-          <input
-            type="number"
+          <CurrencyInput
             required
             min={0}
-            step={1}
             value={form.defaultPriceIdr}
-            onChange={(event) => setForm({ ...form, defaultPriceIdr: Number(event.target.value) })}
+            onChange={(defaultPriceIdr) => setForm({ ...form, defaultPriceIdr })}
           />
         </label>
         <div className="admin-form-actions">

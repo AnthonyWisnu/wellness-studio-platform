@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Building2, Smartphone, X } from 'lucide-react'
 import { api } from '../../shared/api'
+import { CurrencyInput } from '../../shared/components/CurrencyInput'
 import { errorMessage } from '../../shared/errors'
 import { money } from '../../shared/format'
 import { useAccessibleModal } from '../../shared/useAccessibleModal'
@@ -197,14 +198,13 @@ export function WalletWithdrawModal({
 
           <label>
             Nominal Penarikan (Tersedia: {money(balance)})
-            <input
-              type="number"
+            <CurrencyInput
               required
+              emptyWhenZero
               min={minWithdrawalIdr}
               max={Math.min(balance, 100000000)}
-              step={1}
-              value={amountIdr || ''}
-              onChange={(e) => setAmountIdr(Number(e.target.value))}
+              value={amountIdr}
+              onChange={setAmountIdr}
             />
             <small style={{ color: 'var(--color-muted)', fontSize: '11px', marginTop: '4px', display: 'block' }}>
               Masukkan angka bulat mulai {money(minWithdrawalIdr)} hingga batas saldo tersedia (maksimal Rp100.000.000).

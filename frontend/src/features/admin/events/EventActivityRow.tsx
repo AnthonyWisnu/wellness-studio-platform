@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Trash2, UserPlus } from 'lucide-react'
 import type { AdminClassType } from '../../../shared/api'
+import { CurrencyInput } from '../../../shared/components/CurrencyInput'
 import type { Coach } from '../management-common'
 import type { ActivityInput } from './event-types'
 
@@ -99,12 +100,10 @@ export const EventActivityRow = memo(function EventActivityRow({
 
         <label>
           Harga tiket (Rp)
-          <input
-            type="number"
+          <CurrencyInput
             min={0}
-            step={1}
             value={act.priceIdr}
-            onChange={(e) => onUpdate({ priceIdr: Number(e.target.value) })}
+            onChange={(priceIdr) => onUpdate({ priceIdr })}
             required
           />
         </label>

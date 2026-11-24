@@ -734,6 +734,41 @@
   gap: 12px;
 }
 
+.coach-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #cbd5e1;
+}
+
+.coach-pagination-meta,
+.coach-pagination-page {
+  font-size: 0.85rem;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.coach-pagination-page {
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.coach-pagination-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.coach-pagination-actions .button {
+  min-height: 44px;
+  gap: 6px;
+}
+
 .coach-skeleton-card {
   height: 112px;
   background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);

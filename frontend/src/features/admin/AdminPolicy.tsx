@@ -2,6 +2,7 @@ import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { Check, LockKeyhole, RefreshCw } from 'lucide-react'
 import type { Policy } from '../../shared/api'
 import { AdminStateBox } from '../../shared/components/AdminStateBox'
+import { CurrencyInput } from '../../shared/components/CurrencyInput'
 import type { AdminTab } from './admin-types'
 
 type PolicyProps = {
@@ -161,16 +162,12 @@ export function AdminPolicy({
         </label>
         <label>
           Minimum penarikan wallet (Rp)
-          <input
-            type="number"
+          <CurrencyInput
+            required
             min={1000}
             max={10000000}
-            step={1000}
             value={policy.minWithdrawalIdr ?? 10000}
-            onChange={(event) => {
-              const val = event.target.value === '' ? 10000 : Number(event.target.value)
-              setPolicy({ ...policy, minWithdrawalIdr: Math.max(1000, Math.min(10000000, Math.round(val))) })
-            }}
+            onChange={(minWithdrawalIdr) => setPolicy({ ...policy, minWithdrawalIdr })}
           />
           <small style={hintStyle}>
             Batas minimum pengajuan pencairan saldo wallet pelanggan ke rekening/e-wallet (Rp1.000 - Rp10.000.000).

@@ -112,7 +112,6 @@ export function AccountDialogs({
             >
               <option value="coach">Pelatih</option>
               {superadmin && <option value="admin">Staf Admin</option>}
-              {superadmin && <option value="superadmin">Superadmin</option>}
             </select>
           </label>
           {superadmin && staff.role === 'admin' && (

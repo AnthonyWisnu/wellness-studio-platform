@@ -1,4 +1,5 @@
 import { type AdminClassType } from '../../shared/api'
+import { CurrencyInput } from '../../shared/components/CurrencyInput'
 import { type Coach, type SessionForm, levelLabel } from './management-common'
 
 export function SessionFields({
@@ -95,13 +96,11 @@ export function SessionFields({
         </label>
         <label>
           Harga satuan (Rp)
-          <input
-            type="number"
+          <CurrencyInput
             required
             min={0}
-            step={1}
             value={form.priceIdr}
-            onChange={(event) => setForm({ ...form, priceIdr: Number(event.target.value) })}
+            onChange={(priceIdr) => setForm({ ...form, priceIdr })}
           />
         </label>
       </div>
