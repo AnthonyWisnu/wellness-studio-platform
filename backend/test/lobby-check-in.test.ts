@@ -6,6 +6,9 @@ import {
   checkInAtLobby,
   LOBBY_CHECK_IN_EARLY_MINUTES,
 } from '../src/attendance/lobby-check-in';
+import { EventsAdminService } from '../src/events/services/events-admin.service';
+import { AuditService } from '../src/shared/audit.service';
+import type { EventCheckoutService } from '../src/events/event-checkout.service';
 import type { Db } from '../src/shared/db';
 
 test('F-001: check-in lobi ditolak sebelum 60 menit atau sesudah kelas berakhir, dan diterima tepat di jendela kedatangan', () => {
@@ -107,4 +110,76 @@ test('F-001: checkInAtLobby menolak check-in terlalu dini sebelum INSERT dan tet
   const dup = await checkInAtLobby(buildDb(true), 'staff-1', 'WEL-TEST');
   assert.equal(dup.alreadyCheckedIn, true);
   assert.equal(dup.success, true);
+});
+
+test('EventsAdminService.checkIn menolak check-in event sebelum waktunya / draft dan menerima dalam jendela buka', async () => {
+  const now = Date.now();
+  const buildEventsService = (opts: {
+    eventStatus?: string;
+    regStatus?: string;
+    startsAt: Date;
+    endsAt: Date;
+    onUpdate?: () => void;
+  }) => {
+    const db = {
+      transaction: async (fn: (client: unknown) => Promise<unknown>) =>
+        fn({
+          query: async (sql: string) => {
+            if (sql.includes('FROM event_registrations r')) {
+              return {
+                rows: [
+                  {
+                    id: 'reg-1',
+                    ticketCode: 'WEL-EVT-1234',
+                    guestName: 'Ayu Lestari',
+                    status: opts.regStatus ?? 'registered',
+                    attendedAt: null,
+                    eventStatus: opts.eventStatus ?? 'published',
+                    eventDeletedAt: null,
+                    startsAt: opts.startsAt,
+                    endsAt: opts.endsAt,
+                    timezone: 'Asia/Makassar',
+                  },
+                ],
+              };
+            }
+            if (sql.includes('UPDATE event_registrations')) {
+              opts.onUpdate?.();
+              return {
+                rows: [{ id: 'reg-1', ticketCode: 'WEL-EVT-1234', guestName: 'Ayu Lestari', status: 'attended' }],
+              };
+            }
+            return { rows: [] };
+          },
+        }),
+    } as unknown as Db;
+    return new EventsAdminService(db, {} as EventCheckoutService, new AuditService(db));
+  };
+
+  let mutCount = 0;
+  const tooEarly = buildEventsService({
+    startsAt: new Date(now + 4 * 60 * 60_000),
+    endsAt: new Date(now + 6 * 60 * 60_000),
+    onUpdate: () => mutCount++,
+  });
+  await assert.rejects(() => tooEarly.checkIn('WEL-EVT-1234'), ConflictException);
+  assert.equal(mutCount, 0);
+
+  const draftEvt = buildEventsService({
+    eventStatus: 'draft',
+    startsAt: new Date(now + 10 * 60_000),
+    endsAt: new Date(now + 90 * 60_000),
+    onUpdate: () => mutCount++,
+  });
+  await assert.rejects(() => draftEvt.checkIn('WEL-EVT-1234'), ConflictException);
+  assert.equal(mutCount, 0);
+
+  const openEvt = buildEventsService({
+    startsAt: new Date(now + 30 * 60_000),
+    endsAt: new Date(now + 90 * 60_000),
+    onUpdate: () => mutCount++,
+  });
+  const ok = await openEvt.checkIn('WEL-EVT-1234');
+  assert.equal(ok.status, 'attended');
+  assert.equal(mutCount, 1);
 });

@@ -9,6 +9,7 @@ import {
   softDeleteEntity,
   type ArchiveFilterMode,
 } from '../../shared/utils/soft-delete';
+import { assertLobbyCheckInWindowOpen } from '../../attendance/lobby-check-in';
 import type { CreateEventDto } from '../events.dto';
 import { saveEventActivities, validateEventSchedule } from '../event-activities';
 import { EventCheckoutService } from '../event-checkout.service';
@@ -209,10 +210,16 @@ export class EventsAdminService {
       `SELECT r.id, r.ticket_code AS "ticketCode", r.guest_name AS "guestName",
               r.guest_email AS "guestEmail", r.guest_phone AS "guestPhone",
               r.status, r.attended_at AS "attendedAt", r.created_at AS "createdAt",
-              a.title AS "activityTitle", a.start_time AS "startTime", a.end_time AS "endTime"
+              a.title AS "activityTitle", a.start_time AS "startTime", a.end_time AS "endTime",
+              COALESCE(a.local_date, e.start_date)::text AS "localDate",
+              ((COALESCE(a.local_date, e.start_date) + a.start_time::time) AT TIME ZONE st.timezone) AS "activityStartsAt",
+              ((COALESCE(a.local_date, e.start_date) + a.end_time::time) AT TIME ZONE st.timezone) AS "activityEndsAt",
+              st.timezone
        FROM event_registrations r
        JOIN event_activities a ON a.id = r.activity_id
-       WHERE r.event_id = $1
+       JOIN community_events e ON e.id = r.event_id
+       CROSS JOIN studio st
+       WHERE r.event_id = $1 AND st.id = 1
        ORDER BY r.created_at DESC`,
       [eventId],
     );
@@ -220,15 +227,68 @@ export class EventsAdminService {
   }
 
   async checkIn(regId: string) {
-    const res = await this.db.query(
-      `UPDATE event_registrations
-       SET status='attended', attended_at=COALESCE(attended_at, now())
-       WHERE (id::text=$1 OR upper(ticket_code)=upper($1::text)) AND status IN ('registered', 'attended')
-       RETURNING id, ticket_code AS "ticketCode", guest_name AS "guestName", status`,
-      [regId.trim()],
-    );
-    if (!res.rows[0]) throw new NotFoundException('Registrasi peserta tidak ditemukan');
-    return res.rows[0];
+    const cleanCode = regId.trim();
+    return this.db.transaction(async (client) => {
+      const found = await client.query<{
+        id: string;
+        ticketCode: string;
+        guestName: string;
+        status: string;
+        attendedAt: Date | null;
+        eventStatus: string;
+        eventDeletedAt: Date | null;
+        startsAt: Date | null;
+        endsAt: Date | null;
+        timezone: string;
+      }>(
+        `SELECT r.id, r.ticket_code AS "ticketCode", r.guest_name AS "guestName",
+                r.status, r.attended_at AS "attendedAt",
+                e.status AS "eventStatus", e.deleted_at AS "eventDeletedAt",
+                CASE WHEN COALESCE(a.local_date, e.start_date) IS NOT NULL
+                  THEN ((COALESCE(a.local_date, e.start_date) + a.start_time::time) AT TIME ZONE st.timezone)
+                  ELSE NULL END AS "startsAt",
+                CASE WHEN COALESCE(a.local_date, e.start_date) IS NOT NULL
+                  THEN ((COALESCE(a.local_date, e.start_date) + a.end_time::time) AT TIME ZONE st.timezone)
+                  ELSE NULL END AS "endsAt",
+                st.timezone
+         FROM event_registrations r
+         JOIN event_activities a ON a.id = r.activity_id
+         JOIN community_events e ON e.id = r.event_id
+         CROSS JOIN studio st
+         WHERE st.id = 1 AND (r.id::text = $1 OR upper(r.ticket_code) = upper($1::text))
+         FOR UPDATE OF r`,
+        [cleanCode],
+      );
+      const row = found.rows[0];
+      if (!row) throw new NotFoundException('Registrasi peserta tidak ditemukan');
+      if (row.eventDeletedAt || row.eventStatus === 'cancelled' || row.eventStatus === 'draft') {
+        throw new ConflictException('Event tidak aktif atau belum dipublikasikan sehingga check-in belum tersedia');
+      }
+      if (row.status === 'attended') {
+        return { id: row.id, ticketCode: row.ticketCode, guestName: row.guestName, status: row.status };
+      }
+      if (row.status !== 'registered') {
+        throw new ConflictException('Hanya tiket peserta terdaftar yang dapat ditandai hadir');
+      }
+      if (!row.startsAt || !row.endsAt) {
+        throw new ConflictException('Jadwal kegiatan event belum ditetapkan sehingga check-in belum dibuka');
+      }
+      assertLobbyCheckInWindowOpen(
+        new Date(row.startsAt),
+        new Date(row.endsAt),
+        row.timezone,
+        new Date(),
+        'kegiatan event',
+      );
+      const updated = await client.query<{ id: string; ticketCode: string; guestName: string; status: string }>(
+        `UPDATE event_registrations
+         SET status='attended', attended_at=COALESCE(attended_at, now())
+         WHERE id=$1
+         RETURNING id, ticket_code AS "ticketCode", guest_name AS "guestName", status`,
+        [row.id],
+      );
+      return updated.rows[0];
+    });
   }
 
   async listCoach(coachId: string) {

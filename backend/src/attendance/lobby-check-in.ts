@@ -9,6 +9,7 @@ export function assertLobbyCheckInWindowOpen(
   endsAt: Date,
   timezone: string,
   now: Date = new Date(),
+  contextLabel = 'kelas',
 ): void {
   const nowMs = now.getTime();
   const opensAtMs = startsAt.getTime() - LOBBY_CHECK_IN_EARLY_MINUTES * 60_000;
@@ -22,11 +23,11 @@ export function assertLobbyCheckInWindowOpen(
       hourCycle: 'h23',
     }).format(new Date(opensAtMs));
     throw new ConflictException(
-      `Belum masuk waktu check-in lobi. Check-in dibuka ${LOBBY_CHECK_IN_EARLY_MINUTES} menit sebelum kelas dimulai (${opensAtLabel}).`,
+      `Belum masuk waktu check-in lobi. Check-in dibuka ${LOBBY_CHECK_IN_EARLY_MINUTES} menit sebelum ${contextLabel} dimulai (${opensAtLabel}).`,
     );
   }
   if (nowMs > endsAt.getTime()) {
-    throw new ConflictException('Sesi kelas sudah berakhir sehingga check-in lobi tidak dapat dicatat');
+    throw new ConflictException(`Sesi ${contextLabel} sudah berakhir sehingga check-in lobi tidak dapat dicatat`);
   }
 }
 

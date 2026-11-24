@@ -7,6 +7,45 @@ import { useAccessibleModal } from '../../../shared/useAccessibleModal'
 import '../../../shared/components/ModalOverlay.css'
 import type { CommunityEvent, EventRegistration } from './event-types'
 
+const EVENT_CHECKIN_EARLY_MS = 60 * 60_000
+
+type CheckInWindow =
+  | { state: 'ready' }
+  | { state: 'inactive' | 'ended'; reason: string }
+  | { state: 'too_early'; reason: string }
+
+function getEventCheckInWindow(
+  item: EventRegistration,
+  eventStatus: CommunityEvent['status'],
+  fallbackTimezone: string,
+): CheckInWindow {
+  if (eventStatus !== 'published') {
+    return { state: 'inactive', reason: eventStatus === 'completed' ? 'Event selesai' : 'Event belum aktif' }
+  }
+  if (!item.activityStartsAt || !item.activityEndsAt) {
+    return { state: 'inactive', reason: 'Jadwal kegiatan belum ditetapkan' }
+  }
+  const nowMs = Date.now()
+  const opensAtMs = new Date(item.activityStartsAt).getTime() - EVENT_CHECKIN_EARLY_MS
+  const endsAtMs = new Date(item.activityEndsAt).getTime()
+  if (nowMs < opensAtMs) {
+    const tz = item.timezone || fallbackTimezone || 'Asia/Makassar'
+    const opensLabel = new Intl.DateTimeFormat('id-ID', {
+      timeZone: tz,
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(opensAtMs))
+    return { state: 'too_early', reason: `Dibuka ${opensLabel}` }
+  }
+  if (nowMs > endsAtMs) {
+    return { state: 'ended', reason: 'Kegiatan selesai' }
+  }
+  return { state: 'ready' }
+}
+
 type Props = {
   event: CommunityEvent | null
   timezone: string
@@ -60,6 +99,9 @@ export function EventRosterDialog({ event, timezone, onClose, show }: Props) {
       item.guestEmail.toLowerCase().includes(search.toLowerCase()) ||
       item.ticketCode.toLowerCase().includes(search.toLowerCase()),
   )
+  const anyWindowReady = items.some(
+    (item) => item.status === 'registered' && getEventCheckInWindow(item, event.status, timezone).state === 'ready',
+  )
 
   return (
     <div className="wellness-ticket-overlay" onClick={onClose}>
@@ -91,22 +133,28 @@ export function EventRosterDialog({ event, timezone, onClose, show }: Props) {
         </div>
 
         <div className="wellness-modal-body">
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '8px', marginBottom: anyWindowReady || items.length === 0 ? '14px' : '8px', flexWrap: 'wrap' }}>
             <input
               placeholder="Ketik atau scan kode tiket untuk check-in instan..."
               value={checkInCode}
               onChange={(e) => setCheckInCode(e.target.value)}
+              disabled={busy || (items.length > 0 && !anyWindowReady)}
               style={{ flex: '1 1 200px', minWidth: 0, padding: '8px 12px', borderRadius: 0, border: '1px solid #cbd5e1', fontSize: '13px' }}
             />
             <button
               type="button"
               className="button button-create"
               onClick={() => void handleCheckIn(checkInCode)}
-              disabled={busy || !checkInCode.trim()}
+              disabled={busy || !checkInCode.trim() || (items.length > 0 && !anyWindowReady)}
             >
               <CheckCircle2 size={15} /> Check-In
             </button>
           </div>
+          {items.length > 0 && !anyWindowReady && (
+            <p style={{ margin: '0 0 12px', fontSize: '12px', color: '#9a3412', fontWeight: 600 }}>
+              Check-in peserta event dibuka mulai 60 menit sebelum masing-masing sesi kegiatan dimulai hingga selesai.
+            </p>
+          )}
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 200px', maxWidth: '100%' }}>
@@ -167,15 +215,32 @@ export function EventRosterDialog({ event, timezone, onClose, show }: Props) {
                     </td>
                     <td>
                       {item.status === 'registered' ? (
-                        <button
-                          type="button"
-                          className="button button-primary"
-                          style={{ padding: '6px 12px', fontSize: '12.5px', minHeight: '44px' }}
-                          onClick={() => void handleCheckIn(item.ticketCode)}
-                          disabled={busy}
-                        >
-                          <Check size={14} aria-hidden="true" /> Tandai Hadir
-                        </button>
+                        (() => {
+                          const win = getEventCheckInWindow(item, event.status, timezone)
+                          if (win.state === 'ready') {
+                            return (
+                              <button
+                                type="button"
+                                className="button button-primary"
+                                style={{ padding: '6px 12px', fontSize: '12.5px', minHeight: '44px' }}
+                                onClick={() => void handleCheckIn(item.ticketCode)}
+                                disabled={busy}
+                              >
+                                <Check size={14} aria-hidden="true" /> Tandai Hadir
+                              </button>
+                            )
+                          }
+                          return (
+                            <small style={{ color: '#64748b', fontWeight: 600 }}>
+                              {win.state === 'ended'
+                                ? 'Sesi berakhir'
+                                : win.state === 'inactive'
+                                  ? 'Tidak aktif'
+                                  : 'Belum waktunya'}
+                              <span style={{ display: 'block', fontWeight: 400 }}>{win.reason}</span>
+                            </small>
+                          )
+                        })()
                       ) : (
                         <small style={{ color: item.status === 'attended' ? '#16a34a' : '#475569', fontWeight: 600 }}>
                           {item.status === 'attended' ? 'Tercatat' : 'Belum dapat check-in'}

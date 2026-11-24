@@ -63,4 +63,8 @@ export type EventRegistration = {
   activityTitle: string
   startTime: string
   endTime: string
+  localDate?: string | null
+  activityStartsAt?: string | null
+  activityEndsAt?: string | null
+  timezone?: string | null
 }
